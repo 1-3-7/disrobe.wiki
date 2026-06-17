@@ -1,0 +1,57 @@
+- [Introduction](Home)
+
+**Getting started**
+- [Installation](installation)
+- [Quickstart](quickstart)
+- [Comparison](comparison)
+
+**Architecture**
+- [Overview](architecture)
+- [The five-rung IR ladder](ir-ladder)
+- [Passes and the capability model](passes)
+- [The chain runner](chain)
+- [The .dr envelope](envelope)
+- [LLM sidecar and provenance](llm-sidecar)
+
+**Language and format guides**
+- [Python](languages/python)
+- [JavaScript / TypeScript](languages/javascript)
+- [WebAssembly](languages/wasm)
+- [JVM and Android](languages/jvm-android)
+- [.NET / CIL](languages/dotnet)
+- [Native (PE / ELF / Mach-O)](languages/native)
+- [Go](languages/go)
+- [Lua](languages/lua)
+- [PHP](languages/php)
+- [Ruby](languages/ruby)
+- [BEAM (Erlang / Elixir)](languages/beam)
+- [Swift / Objective-C](languages/swift)
+- [ActionScript 3 / Flash](languages/as3)
+- [Mobile (Hermes / Flutter)](languages/mobile)
+- [Python pickle](languages/pickle)
+- [Shell / PowerShell](languages/shell)
+- [Containers and archives](languages/containers)
+
+**Reference**
+- [CLI overview](cli/overview)
+- [Global flags](cli/global-flags)
+- [Command reference](cli/reference)
+- [Project configuration](cli/config)
+- [Batch directory processing](cli/batch)
+- [Run reports](cli/report)
+- [Analysis-depth commands](cli/analysis-depth)
+- [Diff and guard tooling](cli/diff-guard)
+- [The daemon: HTTP, gRPC, LSP, MCP](cli/serve)
+- [Python bindings](python-bindings)
+- [Forensics and malware-safety posture](forensics-safety)
+- [Threat model](threat-model)
+
+**Integrations**
+- [GitHub Action](integrations/github-action)
+- [pre-commit hook](integrations/pre-commit)
+- [MCP server](integrations/mcp)
+
+**Project**
+- [Contributing](contributing)
+- [Security](security)
+- [Legal](legal)
