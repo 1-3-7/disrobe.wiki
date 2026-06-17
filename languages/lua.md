@@ -1,6 +1,6 @@
 # Lua
 
-**disrobe** decompiles compiled Lua chunks across every common dialect, peels all 11 major Lua obfuscators, and devirtualizes custom-VM wrappers back to runnable Lua source.
+**disrobe** decompiles compiled Lua chunks across every common dialect, peels the major Lua obfuscators, and devirtualizes custom-VM wrappers back to runnable Lua source.
 
 ## At a glance
 
@@ -8,7 +8,8 @@
 |---|---|
 | Dialects | Lua 5.1 / 5.2 / 5.3 / 5.4, LuaJIT 2.0 / 2.1, full Luau (all 82 opcodes, child-proto linking), GLua |
 | Decompile output | Lua source plus a manifest recording the detected dialect, fidelity grade (`Lossless` / `Lossy` / `BestEffort`), and any warnings |
-| Obfuscator detection | Prometheus, MoonSec v1 / v2 / v3, IronBrew2, WeAreDevs, SLua, AztupBrew, DarkSec, Boronide, PSU, luaobfuscator.com |
+| Obfuscators (12) | IronBrew2, Prometheus, MoonSec V1 / V2 / V3, AztupBrew, DarkSec, Boronide, PSU, WeAreDevs, luaobfuscator.com, SLua |
+| Chain catalog | 14 entries: the 12 obfuscator families above plus the Luau and GLua dialect detectors |
 | Peelers (`--family`) | `prometheus`, `moonsec-v1`, `moonsec-v2`, `moonsec-v3`, `ironbrew2`, `wearedevs`, `slua`; default `auto` detects first |
 | VM devirtualization | IronBrew2 2.7.0 reversed on real committed output, graded by real-Lua execution differential (hello / arith / control / tables / edge in standard and MAX mode); MoonSec-shape recovery is pending a real sample |
 

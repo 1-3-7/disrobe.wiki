@@ -13,6 +13,11 @@
 - [The .dr envelope](envelope)
 - [LLM sidecar and provenance](llm-sidecar)
 
+**Reverse-engineering toolkit**
+- [Supported families catalog](catalog)
+- [Anti-analysis defeat](anti-analysis)
+- [Queryable IR and capabilities](query)
+
 **Language and format guides**
 - [Python](languages/python)
 - [JavaScript / TypeScript](languages/javascript)
@@ -42,7 +47,9 @@
 - [Analysis-depth commands](cli/analysis-depth)
 - [Diff and guard tooling](cli/diff-guard)
 - [The daemon: HTTP, gRPC, LSP, MCP](cli/serve)
+- [Use it as a library](library)
 - [Python bindings](python-bindings)
+- [The browser playground](playground)
 - [Forensics and malware-safety posture](forensics-safety)
 - [Threat model](threat-model)
 

@@ -54,5 +54,8 @@ The numbers that are not perfect are labelled `SEMANTIC`, `PARTIAL`, or `SKELETO
 - New here? Start with [Installation](installation) and [Quickstart](quickstart).
 - Want to understand the design? Read the [Architecture overview](architecture), then [the five-rung IR ladder](ir-ladder).
 - Looking for a specific language? Jump to its [language guide](languages/python).
+- Want the full family list? See the [supported families catalog](catalog) and [anti-analysis defeat](anti-analysis).
+- Triaging stripped code? See [queryable IR and capabilities](query).
+- Embedding it? See [Use it as a library](library), or try [the browser playground](playground) first.
 - Need an exact command or flag? See the [CLI command reference](cli/reference).
 - Running **disrobe** against untrusted samples? Read [Forensics and malware-safety posture](forensics-safety) first.
