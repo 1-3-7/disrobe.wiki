@@ -17,6 +17,7 @@
 - [Supported families catalog](catalog)
 - [Anti-analysis defeat](anti-analysis)
 - [Queryable IR and capabilities](query)
+- [Recon with frisk](frisk)
 
 **Language and format guides**
 - [Python](languages/python)
