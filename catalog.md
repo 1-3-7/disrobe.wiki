@@ -6,7 +6,7 @@ Three words describe how far recovery goes, the same vocabulary the README uses:
 
 - **Recover**: real recovered output (source, bytes, or structure), measured against an independent oracle where one exists.
 - **Detect + carve**: the layer is identified and any intact parts are extracted, without full reversal.
-- **Wall**: no static tool can recover it without the runtime key, the live process, or the network-fetched payload. Stated honestly, never faked.
+- **Wall**: no static tool can recover it without the runtime key, the live process, or the network-fetched payload.
 
 The `disrobe auto` chain at the bottom is what stitches these together: it fingerprints the input, runs the matching pass, re-fingerprints the output, and repeats until nothing else applies.
 
