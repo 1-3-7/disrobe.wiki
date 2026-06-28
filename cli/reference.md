@@ -28,7 +28,7 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | `disrobe wasm decompile <wasm>` | Lift to `--target json\|rust\|ts\|wat\|c`. |
 | `disrobe wasm deob <wasm>` | Reverse Wasm obfuscator families. |
 | `disrobe wasm component <wasm>` | Parse a Component Model envelope. |
-| `disrobe wasm gc-types <wasm>` | Recover the GC type graph. |
+| `disrobe wasm types <wasm>` | Recover the GC type graph. |
 
 ## JVM / Android / .NET
 
@@ -74,7 +74,7 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | `disrobe php decode\|deobfuscate\|extract <input>` | Encoder decode / eval-chain peel / Phar extract. |
 | `disrobe ruby decompile\|detect <input>` | Ruby artifact analysis / flavor detection. |
 | `disrobe beam parse\|lift\|disasm <beam>` | BEAM chunk parse / Core Erlang lift / Code disasm. |
-| `disrobe pickle disasm\|decompile\|safety\|trace\|polyglot\|model-detect <input>` | Pickle static analysis suite. |
+| `disrobe pickle disasm\|decompile\|safety\|trace\|polyglot\|ml-detect <input>` | Pickle static analysis suite. |
 | `disrobe swift classdump\|shield-undo\|confidential-decrypt <input>` | Swift/ObjC class-dump, SwiftShield rename-undo, Confidential XOR-decrypt. |
 | `disrobe macho dump\|classdump\|slices <input>` | Mach-O / fat / `.ipa` inspection. |
 | `disrobe as3 disasm\|tags <swf>` | AS3 DoABC disasm / SWF tag list. |
@@ -87,15 +87,19 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | Command | Purpose |
 |---|---|
 | `disrobe detect <input>` | Run every obfuscator/packer catalog detector against a file and report each hit (pass, obfuscator, confidence, markers). |
+| `disrobe catalog [ecosystem]` | List the supported obfuscator, packer, protector, freezer, and bundler registry by ecosystem. The live binary reports 167 families across 15 ecosystems; filter with `python`, `js`, `jvm`, `dotnet`, `native`, `go`, `wasm`, `ruby`, `lua`, `php`, `beam`, `as3`, `mobile`, `swift`, or `shell`. `--json` emits `{ family_count, ecosystem_count, ecosystems[] }`. |
 | `disrobe auto <input>` | Auto-detect + chain. `--max-depth <N>` (default 8), `--capture-stages`, `--emit recovery`, `--dry-run`. A directory input is [batch-processed](cli/batch) recursively (`--include <GLOB>`, `--exclude <GLOB>`, `--batch-max-depth <N>`, `--jobs <N>`) into an aggregate `manifest.json`. |
 | `disrobe chain <input>` | Explicit pipeline. `--chain 'auto:8'` or `'pyarmor+py-decompile'`, `--chain-pin <ver>`, `--capture-stages`. |
 | `disrobe diff <left> <right>` | Structurally diff two `chain.json` documents (passes, stage BLAKE3 hashes, sizes, verdicts). |
 | `disrobe guard verify <subject> --reference <ref>` | Verify a subject `chain.json`'s per-stage output hashes against a committed reference. |
 | `disrobe guard check <path> [--root <subtree>...]` | Deny writes to ground-truth stage paths (`out/**/stages`, `out/**/final`, `.disrobe-stage-lock`). `--root` adds extra protected subtrees (repeatable). |
-| `disrobe envelope create\|inspect\|verify\|diff\|migrate-check <dr>` | `.dr` envelope operations. |
+| `disrobe envelope create\|inspect\|verify\|diff\|migrate-check <dr>` | `.dr` envelope operations; `migrate-check` takes source and target envelopes. |
 | `disrobe verify <dr>` | Alias for `disrobe envelope verify`. |
 | `disrobe scan <path>` | Scan raw bytes for leaked credentials. |
+| `disrobe frisk <path> [--format text\|json\|sarif]` | Scan files, directories, APKs, and recovered source for secrets, endpoints, buckets, manifest exposure, and IOCs. Rule packs use `--pattern <FILE>`, suppressions use `--suppress <SUBSTR>`, and baselines use `--emit-baseline` / `--baseline <FILE>`. |
+| `disrobe prowl [target...]` | Harvest URLs and IOCs from public archives and threat-intel feeds. Inputs can come from arguments, `--targets-file`, `--stdin`, or `--recon-input`. Sources are `wayback`, `commoncrawl`, `otx`, `urlscan`, `crtsh`, `urlhaus`, `threatfox`, and `virustotal` (`vt` alias). Filters include `--subs`, `--blacklist`, `--from`, `--to`, `--mc`, `--fc`, `--mt`, `--ft`, `--ioc`, `--fp`, and `--no-iocs`. Network controls include `--proxy`, `--timeout`, `--concurrency`, `--per-host-rps`, `--max-pages`, `--max-urls`, and `--retries`. Keys resolve from `--api-key provider=key`, provider env vars, a permissions-checked TOML file, or `disrobe prowl keyring set|get|rm|list <provider>`. |
 | `disrobe ioc <path> [--format text\|json\|sarif] [--defang]` | Extract [indicators of compromise](cli/analysis-depth#ioc-extraction) (URLs, IPs, domains, emails, paths, registry keys, wallets, crypto constants); decodes one base64/hex layer. |
+| `disrobe indicators <json...> [--targets-only] [--format text\|json]` | Merge `frisk`, `ioc`, and `prowl` JSON artifacts into `disrobe.indicators/v0`, deduplicate by class and value, retain source provenance, or print only network targets for `prowl --targets-file`. |
 | `disrobe strings <path> [--min-len N] [--no-decode]` | [Cross-format string extraction](cli/analysis-depth#string-extraction): ASCII + UTF-16LE, with single-byte XOR / base64 / ROT-n / stack-string deobfuscation. |
 | `disrobe behavior <path>` | [Behavior / capability summary](cli/analysis-depth#behavior-summary) across 7 categories, tagged with MITRE ATT&CK technique ids. |
 | `disrobe yara parse <path>` | Parse a YARA ruleset into a typed AST (read-only, no matching). |
@@ -104,11 +108,11 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | `disrobe context --out <dir>` | Summarize a recovery report (status, confidence, verdict, provenance). |
 | `disrobe report <dir-or-input> [--format text\|json\|markdown\|html]` | Consolidate a completed run (or raw input) into a [forensic summary](cli/report): identity, topology, per-stage verdicts/scores, artifact inventory, timings. `--format html` emits a self-contained, offline, dark-theme report (inline SVG bars, IOC + ATT&CK tables, XSS-escaped). |
 
-## Workspace, agents, and meta
+## Workspace and meta
 
 | Command | Purpose |
 |---|---|
-| `disrobe init [--ide claude\|cursor\|windsurf\|aider] [--force]` | Scaffold a `.disrobe/` workspace. |
+| `disrobe init [--ide <flavor>] [--force]` | Scaffold a `.disrobe/` workspace and optional editor settings. |
 | `disrobe config [show]` | Print the resolved `.disrobe.toml` config (honors `--json`). See [project configuration](cli/config). |
 | `disrobe config init [--out <path>] [--force]` | Write a documented `.disrobe.toml` template. |
 | `disrobe annot refresh\|regenerate` | Rebuild a symbol annotation file. |

@@ -1,15 +1,15 @@
-# LLM sidecar and provenance
+# Metadata sidecar and provenance
 
-**disrobe** is built to feed coding agents. Any pass can emit a structured metadata bundle that lets an LLM reason about recovered code without re-deriving its structure: call graph, types, control flow, capability surface, decompile provenance, and round-trip verdict, all in one schema-conforming sidecar.
+**disrobe** can emit a structured metadata bundle beside recovered output. The bundle carries call graph, types, control flow, capability surface, decompile provenance, and round-trip verdicts in one schema-conforming sidecar. It is deterministic data derived from the same pass results as the human output; no model runs in the recovery path.
 
 ## Turning it on
 
 ```sh
-disrobe py decompile module.pyc --out recovered/ --llm
-disrobe py decompile module.pyc --out recovered/ --llm --llm-briefs
+disrobe py decompile module.pyc --out recovered/ --metadata-pack-4
+disrobe py decompile module.pyc --out recovered/ --metadata-pack-4 --llm-briefs
 ```
 
-`--llm` is an alias for the full **Pack-4** selection. `--llm-briefs` additionally renders `AGENTS.md` and `SKILL.md` reconstruction briefs next to the bundle, so the output drops straight into an agentic IDE.
+`--llm` remains as a compatibility alias for the full **Pack-4** selection. Prefer `--metadata-pack-4` in new scripts. `--llm-briefs` additionally renders `AGENTS.md` and `SKILL.md` reconstruction briefs next to the bundle.
 
 By default the bundle is written next to the primary output as `<stem>.disrobe.llm.json`. Override with `--metadata-out <path>` and choose the format with `--metadata-format json|jsonl|cbor|msgpack`.
 
@@ -43,14 +43,14 @@ disrobe py decompile m.pyc --metadata-include cfg,types,provenance
 
 ## Auth-gated categories
 
-The `decryption-keys` category exposes recovered keys and IVs and is gated: passing `--decryption-keys` without `--i-have-authorization` fails with `DR-CLI-0420`. This is the same authorization gate that protects grey-zone commercial-protector behavior elsewhere in the tool.
+The `decryption-keys` category exposes recovered keys and IVs and is gated: passing `--decryption-keys` without `--i-have-authorization` fails with `DR-CLI-0420`. Other legally sensitive recovery paths document their own authorization gate where the CLI exposes one.
 
 ## Provenance sidecars
 
-Independently of the `--llm` bundle, a chain run writes two provenance artifacts:
+Independently of the metadata bundle, a chain run writes two provenance artifacts:
 
 - **`recovery.json`**: per-pass status, confidence-tier histogram, and timings. Summarize with `disrobe context --out <dir>`.
-- **`provenance/<file>.map.json`**: a line-level map from each recovered source line to `(pass, source_offset, opcode_range, confidence)`. This is what lets an agent (or a human) trace any line of recovered source back to the exact bytes it came from and how confident the recovery is.
+- **`provenance/<file>.map.json`**: a line-level map from each recovered source line to `(pass, source_offset, opcode_range, confidence)`. This is what lets a reviewer trace any line of recovered source back to the exact bytes it came from and how confident the recovery is.
 
 ## The `.disrobe/` workspace
 

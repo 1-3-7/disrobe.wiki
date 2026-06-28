@@ -1,8 +1,8 @@
 # MCP server
 
-`disrobe` ships a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI agent (Claude, Cursor, and other MCP clients) can drive deobfuscation and decompilation directly as tools. It speaks MCP over stdio via [rmcp](https://github.com/modelcontextprotocol/rust-sdk).
+`disrobe` ships a [Model Context Protocol](https://modelcontextprotocol.io) server so MCP clients can drive deobfuscation and decompilation directly as tools. It speaks MCP over stdio via [rmcp](https://github.com/modelcontextprotocol/rust-sdk).
 
-Every tool takes **inline base64 bytes** and returns **structured JSON**. The server never reads a file from disk based on client input; there is no path parameter on any tool. This is the same hard rule the HTTP/gRPC/LSP transports enforce; see the [security posture](cli/serve#security-posture).
+Analysis tools take **inline base64 bytes** and return **structured JSON**. Workspace and provenance tools take structured metadata such as symbol names or provenance maps. The server never reads sample bytes from a client-controlled filesystem path. This is the same hard rule the HTTP/gRPC/LSP transports enforce; see the [security posture](cli/serve#security-posture).
 
 ## Running it
 
@@ -13,19 +13,17 @@ disrobe serve --mcp     # the CLI's MCP companion over stdio
 disrobe-mcp             # the standalone MCP binary
 ```
 
-## Registering with Claude Code
+## Registering with an MCP client
 
 ```sh
-claude mcp add disrobe -- disrobe serve --mcp
+disrobe serve --mcp
 ```
 
-Or register the standalone binary:
+Or run the standalone binary:
 
 ```sh
-claude mcp add disrobe -- disrobe-mcp
+disrobe-mcp
 ```
-
-## Registering with a generic MCP client
 
 Most clients accept a JSON server entry. Point `command` at `disrobe` (or `disrobe-mcp`) and run over stdio:
 
@@ -44,7 +42,7 @@ Most clients accept a JSON server entry. Point `command` at `disrobe` (or `disro
 
 | Tool | Input | Output |
 |---|---|---|
-| `auto` | `bytes_b64`, optional `max_depth` | Chain verdict, detected formats, and per-pass recovery summary. Auto-detects and chains disrobe's Python + native-packer passes. |
+| `auto` | `bytes_b64`, optional `max_depth` | Chain verdict, detected formats, and per-pass recovery summary. Auto-detects and chains `disrobe`'s Python + native-packer passes. |
 | `decompile` | `bytes_b64`, optional `max_depth` | Every terminal recovered-source artifact (language-keyed text), for example a `.pyc` decompiled to Python. |
 | `ioc` | `bytes_b64` | Indicators of compromise: URLs, domains, IPs, emails, paths, registry keys, wallet addresses, crypto constants (one decode layer of base64/hex). |
 | `behavior` | `bytes_b64`, optional `imports` | Static capability summary across network, filesystem, process-exec, registry-persistence, crypto, anti-analysis, and dynamic-code categories, with MITRE ATT&CK ids. |
@@ -54,7 +52,7 @@ Most clients accept a JSON server entry. Point `command` at `disrobe` (or `disro
 | `annot` | `target` | Regenerate and validate an annotation sidecar under `.disrobe/annotations/`. |
 | `provenance_lookup` | `map_json`, `line` | Look up the provenance entry for a line in a provenance-map document. |
 
-The `auto` and `decompile` tools cover disrobe's Python and native-packer surface (PyArmor, PyInstaller, SourceDefender, Nuitka, PyFreeze, `.pyc` disassembly + decompilation, native packers, and container formats), the highest-value chain for an agent triaging an unknown blob. For the full language matrix, drive the [CLI](cli/reference) or the [HTTP daemon](cli/serve).
+The `auto` and `decompile` tools cover `disrobe`'s Python and native-packer surface (PyArmor, PyInstaller, SourceDefender, Nuitka, PyFreeze, `.pyc` disassembly + decompilation, native packers, and container formats), the highest-value chain for triaging an unknown blob. For the full language matrix, drive the [CLI](cli/reference) or the [HTTP daemon](cli/serve).
 
 ## Example call
 
@@ -79,4 +77,4 @@ A client calls `decompile` with the base64 of a `.pyc` and receives the recovere
 
 ## Security posture
 
-The server performs pure static analysis by default and never executes the supplied bytes. It rejects empty or malformed base64 with a typed error, and rejects unknown JSON fields on every tool. Because no tool accepts a filesystem path, there is no way to make the server read an arbitrary file via a client-controlled string. See the [forensics and malware-safety posture](forensics-safety) and the [threat model](threat-model).
+The server performs pure static analysis by default and never executes the supplied bytes. It rejects empty or malformed base64 with a typed error, and rejects unknown JSON fields on every tool. Analysis tools do not accept filesystem paths for sample input, so a client cannot redirect analysis to an arbitrary local file by passing a path-like string. See the [forensics and malware-safety posture](forensics-safety) and the [threat model](threat-model).

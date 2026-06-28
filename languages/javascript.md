@@ -30,7 +30,7 @@ disrobe js unbundle app.bundle.js --out src/
 disrobe js unbundle app.bundle.js --out src/ --emit sourcemap
 ```
 
-Auto-detects the bundler runtime from its markers (the full table above) or forces one with `--target webpack|webpack4|webpack5|vite|rollup|rolldown|esbuild|turbopack|bun|browserify|parcel|systemjs|amd`. Modules land as separate files with chunk and module identifiers preserved, plus a `manifest.json`. `--emit sourcemap` synthesizes per-chunk v3 source maps and decodes embedded data-url maps.
+Auto-detects the bundler runtime from its markers (the full table above) or forces one with `--target auto|webpack|webpack4|webpack5|vite|rollup|esbuild|turbopack|bun`. Modules land as separate files with chunk and module identifiers preserved, plus a `manifest.json`. `--emit sourcemap` synthesizes per-chunk v3 source maps and decodes embedded data-url maps.
 
 ## Packaged JS runtimes
 

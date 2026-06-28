@@ -10,7 +10,7 @@ disrobe pickle decompile model.pkl --out graph.py
 disrobe pickle safety model.pkl
 disrobe pickle trace model.pkl
 disrobe pickle polyglot suspicious.bin
-disrobe pickle model-detect model.bin
+disrobe pickle ml-detect model.bin
 ```
 
 ## The symbolic VM
@@ -37,7 +37,7 @@ The report also surfaces the resolved import list, the `REDUCE` count, and the u
 
 ## Polyglots and model files
 
-`disrobe pickle polyglot` catches the trick of hiding a malicious pickle inside a zip, zip64, or tar that a model loader will open as an archive and then unpickle. `disrobe pickle model-detect` recognizes PyTorch, TorchScript, and numpy containers and lists every embedded pickle stream, so a multi-file `.pt` archive is enumerated rather than treated as one opaque blob.
+`disrobe pickle polyglot` catches the trick of hiding a malicious pickle inside a zip, zip64, or tar that a model loader will open as an archive and then unpickle. `disrobe pickle ml-detect` recognizes PyTorch, TorchScript, and numpy containers and lists every embedded pickle stream, so a multi-file `.pt` archive is enumerated rather than treated as one opaque blob.
 
 ## Python bindings
 

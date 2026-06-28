@@ -1,6 +1,12 @@
 # Supported families catalog
 
-This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler **disrobe** recognizes, with the support tier for each. The counts come from the in-tree catalog tables (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, each pass `chain_detector.rs` `CATALOG_COUNT`, `crates/disrobe-pass-dotnet/src/protectors.rs`, `crates/disrobe-pass-jvm/src/protectors.rs` and `rasp.rs`), so they match the binary, not a hand-kept list.
+This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler **disrobe** recognizes, with the support tier for each. The live CLI view is `disrobe catalog [ecosystem]`; the current binary reports 167 families across 15 ecosystems. The counts come from the in-tree catalog tables (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, each pass `chain_detector.rs` `CATALOG_COUNT`, `crates/disrobe-pass-dotnet/src/protectors.rs`, `crates/disrobe-pass-jvm/src/protectors.rs` and `rasp.rs`), so they match the binary, not a hand-kept list.
+
+```sh
+disrobe catalog
+disrobe catalog native
+disrobe catalog python --json
+```
 
 Three words describe how far recovery goes, the same vocabulary the README uses:
 
@@ -21,7 +27,7 @@ The tier names below are the in-tree `UnpackerStatus` values, so the split is ex
 | **Implemented**: byte-exact decoders plus an in-house x86 stub emulator | 10 | UPX, kkrunchy, NSPack, Petite, MPRESS, MEW, FSG, ASPack, PECompact, Yoda's Crypter |
 | **StubEvalPending**: stub emulator validated against a spec-built stub, real-sample recovery tracked | 6 | ASProtect, Morphine, nPack, NeoLite, PolyCryptor, Warzone crypter |
 | **GreyZoneDetectAndCarve**: virtualizing tier, runtime-keyed handler stream | 3 | VMProtect, Themida, Yoda's Protector |
-| **GreyZoneDetectOnly**: gated behind `--i-have-authorization` | 6 | WinLicense, Enigma Protector, Obsidium, Armadillo, PELock, PE-Protector |
+| **GreyZoneDetectOnly**: commercial protector tier, reported without static recovery | 6 | WinLicense, Enigma Protector, Obsidium, Armadillo, PELock, PE-Protector |
 | **DetectOnly**: CLR-layer crypter, JIT-derived key absent from the image | 2 | DotNetPatcher, NetCryptor |
 
 The recover tier is scored byte-for-byte against real committed originals: UPX `.text` and `.pdata` are bit-identical (the whole loaded image about 96%, the residual being loader-rebuilt relocations and IAT the OS resolves at run time), kkrunchy is byte-exact, NSPack reaches about 99% of the content section, and Yoda's Crypter `.rsrc` is byte-identical with its `.text` decrypted to full plaintext. The full breakdown is in the [native guide](languages/native).
@@ -53,17 +59,17 @@ The [JS](languages/javascript) and [WebAssembly](languages/wasm) guides cover ea
 |---|---|---|
 | **JVM / Android protectors** | 9 | ProGuard/R8 (mapping replay), Zelix KlassMaster, Allatori, Stringer, DashO, DexGuard (detect + structural peel, with in-class string-decrypt emulation for the keyed-constant variants); yGuard, SkidSuite2, JBCO (detect-only) |
 | **Android RASP vendors** | 8 | Promon SHIELD, Guardsquare DexGuard RASP, Guardsquare ThreatCast, Appdome, OneSpan, Arxan / Digital.ai, Zimperium zShield, Licel DexProtector |
-| **.NET protectors** | 20 | ConfuserEx, ConfuserEx2, Dotfuscator, Dotfuscator CE, SmartAssembly, Babel, DeepSea, Spices.Net, Goliath, Skater, .NET Reactor, Eazfuscator.NET, CryptoObfuscator, ArmDot, Agile.NET, Obfuscar, Themida (.NET wrapper), ILProtector, MaxToCode, KoiVM |
+| **.NET protectors** | 21 | ConfuserEx, ConfuserEx2, Dotfuscator, Dotfuscator CE, SmartAssembly, Babel, DeepSea, Spices.Net, Goliath, Skater, .NET Reactor, Eazfuscator.NET, CryptoObfuscator, ArmDot, Agile.NET, Obfuscar, Themida (.NET wrapper), ILProtector, MaxToCode, KoiVM, DotNetPatcher |
 
 On .NET, ConfuserEx2 constant decryption is reversed on a real committed sample, the Eazfuscator VM tier is devirtualized at 57 of 57 instructions against an in-repo EazVM virtualizer of our own, and the KoiVM VM tier is devirtualized on a sample produced by the real KoiVM tool (6 of 6 bodies lifted to CIL). ILProtector, MaxToCode, and the Themida/.NET wrapper derive their per-method key in a native loader absent from the artifact, so those bodies are runtime-key walled. See the [JVM and Android](languages/jvm-android) and [.NET](languages/dotnet) guides.
 
 ## Lua
 
-The Lua chain catalog is 14 entries: 12 obfuscator families plus the Luau and GLua dialect detectors.
+The Lua chain catalog is 16 entries: 14 obfuscator families plus the Luau and GLua dialect detectors.
 
 | Surface | Count | Families |
 |---|---|---|
-| **Obfuscators** | 12 | IronBrew2 (full VM devirtualization), Prometheus, MoonSec V1, MoonSec V2, MoonSec V3, AztupBrew, DarkSec, Boronide, PSU, WeAreDevs, luaobfuscator.com, SLua |
+| **Obfuscators** | 14 | IronBrew2 (full VM devirtualization), Prometheus, MoonSec V1, MoonSec V2, MoonSec V3, AztupBrew, DarkSec, Boronide, PSU, WeAreDevs, luaobfuscator.com, SLua, Hercules, Luraph |
 | **Dialect detectors** | 2 | Luau bytecode, Garry's Mod Lua (GLua) |
 
 IronBrew2 2.7.0 is reversed on real committed output in standard and MAX mode, validated by a real-`lua` execution differential. MoonSec-shape recovery runs against a synthetic bootstrap of our own design pending a real sample. The [Lua guide](languages/lua) walks the devirtualizer.
@@ -103,7 +109,7 @@ Stacked eval-chain obfuscation (FOPO, Better PHP Obfuscator, and the base64/gzin
 ```sh
 disrobe auto suspect.exe --out recovered/                 # detect + chain the whole pipeline
 disrobe auto suspect.exe --out recovered/ --capture-stages # keep each stage's byte-exact output
-disrobe auto firmware.bin --out out/ --recursive --max-depth 6
+disrobe auto firmware-dir/ --out out/ --batch-max-depth 6
 ```
 
 Representative chains:

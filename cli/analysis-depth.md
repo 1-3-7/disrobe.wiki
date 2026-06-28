@@ -6,7 +6,9 @@ A set of static-analysis primitives that make `disrobe` useful as a triage and r
 |---|---|
 | [`disrobe scan`](#credential-scan) | Scan raw bytes for leaked credentials and secrets. |
 | [`disrobe identify`](#format-identification) | Fingerprint compiler, packer, protector, and installer. |
+| [`disrobe prowl`](#prowl-harvest) | Harvest URLs and IOCs from public archives and threat-intel feeds. |
 | [`disrobe ioc`](#ioc-extraction) | Pull indicators of compromise out of an artifact. |
+| [`disrobe indicators`](#indicator-aggregation) | Merge `frisk`, `ioc`, and `prowl` JSON into one versioned bundle. |
 | [`disrobe strings`](#string-extraction) | Cross-format string extraction with single-byte XOR / base64 / ROT brute-forcing. |
 | [`disrobe yara generate`](#yara-rule-generation) | Synthesize a candidate YARA rule from an artifact. |
 | [`disrobe behavior`](#behavior-summary) | Summarize what a binary does, tagged with MITRE ATT&CK technique IDs. |
@@ -30,7 +32,22 @@ disrobe identify sample.exe
 disrobe identify sample.exe --json
 ```
 
-`disrobe identify` fingerprints what built or packed a PE, ELF, or Mach-O binary. It reports the compiler, linker, packer, protector, and installer if detected, with structural evidence and the disrobe pass that handles each detected layer. The output is the same as `disrobe native identify` but works as a top-level command without routing through the `native` subcommand tree.
+`disrobe identify` fingerprints what built or packed a PE, ELF, or Mach-O binary. It reports the compiler, linker, packer, protector, and installer if detected, with structural evidence and the `disrobe` pass that handles each detected layer. The output is the same as `disrobe native identify` but works as a top-level command without routing through the `native` subcommand tree.
+
+## Prowl harvest
+
+```bash
+disrobe prowl example.com --subs --sources wayback,commoncrawl,urlscan --format json > prowl.json
+disrobe prowl --targets-file targets.txt --proxy http://127.0.0.1:8080 --max-urls 50000
+disrobe prowl --recon-input frisk.json --ioc domain,ipv4,email
+disrobe prowl keyring set virustotal
+```
+
+`disrobe prowl` is the explicit network recon command. It queries Wayback, Common Crawl, OTX, urlscan, crt.sh, URLhaus, ThreatFox, and VirusTotal. Inputs can be command-line targets, a targets file, stdin, or a prior `disrobe` recon/IOC JSON report. The output schema is `disrobe.prowl/v0` and contains the requested targets, selected sources, URL records, IOC records, and per-provider status.
+
+The source labels are `wayback`, `commoncrawl`, `otx`, `urlscan`, `crtsh`, `urlhaus`, `threatfox`, and `virustotal` (`vt` alias). API keys resolve in this order: `--api-key provider=key`, provider environment variable (`PROWL_<PROVIDER>_API_KEY` or the provider's conventional variable), OS keyring, then a permissions-checked TOML config. Required-key providers without a key are skipped with a provider status rather than failing the whole harvest.
+
+Filters are bounded and deterministic: `--blacklist` drops extensions, `--from`/`--to` constrain Wayback dates, `--mc`/`--fc` include or exclude HTTP status codes, `--mt`/`--ft` include or exclude MIME substrings, `--ioc` keeps selected IOC classes, `--fp` collapses URLs that differ only by query values, and `--no-iocs` suppresses derived IOC extraction. `--timeout`, `--concurrency`, `--per-host-rps`, `--max-pages`, `--max-urls`, and `--retries` cap network and memory use.
 
 ## IOC extraction
 
@@ -65,6 +82,18 @@ Base64 and hex blobs in the input are decoded and re-scanned **one level deep**.
 ### Safety and determinism
 
 Every pattern is bounded (explicit upper repetition counts) so adversarial input cannot trigger catastrophic regex backtracking, and the indicator set is deduplicated and offset-sorted, so the same bytes always produce the same report. The library logic lives in `disrobe_core::ioc` and is reused by the daemon and by `disrobe report`.
+
+## Indicator aggregation
+
+```bash
+disrobe indicators frisk.json ioc.json prowl.json --format json > indicators.json
+disrobe indicators frisk.json prowl.json --targets-only > targets.txt
+disrobe prowl --targets-file targets.txt --format json > expanded-prowl.json
+```
+
+`disrobe indicators` ingests `disrobe.recon/v0`, `disrobe.ioc/v0`, and `disrobe.prowl/v0` JSON. It normalizes every URL, domain, IP, email, hash, ASN, path, and registry value into `disrobe.indicators/v0`, deduplicates by `(class, value)`, and preserves the source list that produced each value.
+
+`--targets-only` prints bare domains and IPs, one per line, so an offline frisk/IOC pass can seed an explicit `prowl --targets-file` run.
 
 ## String extraction
 

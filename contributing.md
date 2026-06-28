@@ -19,10 +19,10 @@ Every commit on `main` must pass the workspace clippy gate with zero warnings:
 
 ```sh
 cargo clippy --all-targets -- -D warnings -W unreachable_pub -W missing_debug_implementations -W unused
-cargo fmt --all -- --check
+cargo fmt -p <crate> -- --check
 ```
 
-The workspace lints are strict by design: `unwrap_used` is denied, `todo!` and `unimplemented!` are denied, and `unsafe` is forbidden outside the two C-interop crates. New code is fully type-annotated and self-documenting; the codebase carries durable context in dedicated docs rather than inline comments.
+The workspace lints are strict by design: `unwrap_used` is denied, `expect_used` is treated as a defect in production paths, and `todo!` and `unimplemented!` are denied. New code is fully type-annotated and self-documenting; the codebase carries durable context in dedicated docs rather than inline comments. Unsafe code is restricted to audited boundary code and does not belong in ordinary parsing or recovery paths.
 
 ## README graphs
 

@@ -27,7 +27,7 @@ The optional external backends (Ghidra, CFR, Vineflower, jadx, ILSpy, dnSpy, de4
 
 **disrobe** parses adversarial binary input constantly, so the parsing surface is hardened deliberately:
 
-- **Pure-Rust, `unsafe` forbidden workspace-wide.** The only opt-outs are the two pyo3 C-interop crates (`disrobe-pyarmor-cextract`, `disrobe-pyarmor-pytrace`), gated behind explicit features. Any panic or abort on adversarial input that is not a clean `Result::Err` is a bug.
+- **Rust-first parsing surface.** Format decoders avoid `unsafe`; the remaining unsafe code is limited to audited boundary code such as C interop, WASM exports, archive/io shims, build/install helpers, and native-loader interfaces. Any panic or abort on adversarial input that is not a clean `Result::Err` is a bug.
 - **Resource-exhaustion guards.** Zip-bombs, decompression bombs, container-recursion bombs, and malformed-length-field bombs are defused by the shared quota machinery in `crates/disrobe-binfmt/src/quota.rs` (per-entry cap, aggregate cap, recursion-depth cap).
 - **Path-traversal guards.** zip-slip and equivalents are sanitized on every container extraction path.
 - **Envelope decoder hardening.** The `.dr` decoder is fuzzed; read-past-end, integer overflow, and BLAKE3-mismatch acceptance are all in scope.

@@ -2,7 +2,7 @@
 
 This page is the explicit trust-boundary analysis for **disrobe**. It states what the tool treats as untrusted, where the boundaries are drawn, what each boundary defends against, and what is deliberately out of scope. It complements the operational [Security policy](security) and the [Forensics and malware-safety posture](forensics-safety): the security policy says *how to report* a problem and *what is in scope for a report*; this page says *what the design assumes an attacker can do and where the walls are*.
 
-The single load-bearing assumption is this: **the input is hostile.** disrobe exists to parse protector output, packed executables, obfuscated bytecode, and exotic encoders. Every byte of every sample is treated as attacker-controlled. The analyst running disrobe is trusted; the artifact they point it at is not.
+The single load-bearing assumption is this: **the input is hostile.** `disrobe` exists to parse protector output, packed executables, obfuscated bytecode, and exotic encoders. Every byte of every sample is treated as attacker-controlled. The analyst running `disrobe` is trusted; the artifact they point it at is not.
 
 ## Trust boundaries at a glance
 
@@ -26,14 +26,14 @@ There are four boundaries. Boundary 1 (sample bytes) and Boundary 2 (envelope by
 
 ## Boundary 1: untrusted sample bytes
 
-**Trusted side:** the disrobe process, the host, the analyst's intent.
+**Trusted side:** the `disrobe` process, the host, the analyst's intent.
 **Untrusted side:** the sample. It arrives as a filesystem path, a `bytes_b64` blob over the daemon, or stdin. The parser must assume every length field, offset, opcode, and nested container is chosen by an adversary to break it.
 
 **What this boundary defends against, and how:**
 
 | Threat | Defense | Where |
 |---|---|---|
-| Memory-corruption via the parser | Pure-Rust, `#![forbid(unsafe_code)]` workspace-wide; the only opt-out is the two pyo3 C-interop crates, gated behind explicit features and never on the default path. | workspace lint config |
+| Memory-corruption via the parser | Rust-first decoders with `unsafe` excluded from format parsing; remaining unsafe code is isolated to audited boundary code such as C interop, WASM exports, archive/io shims, build/install helpers, and native-loader interfaces. | workspace lint config |
 | Panic / abort on adversarial input | Any non-`Result::Err` failure on hostile bytes is a bug. Decoders return errors, they do not unwrap. | every `disrobe-pass-*` decoder |
 | Decompression and zip bombs | Per-entry cap, aggregate cap, and an observed-ratio ceiling in the shared quota machinery. | `crates/disrobe-binfmt/src/quota.rs` |
 | Path traversal (zip-slip and kin) | Every container extraction path routes through `sanitize_entry_path` and siblings before any write. | `crates/disrobe-binfmt/src/quota.rs` |
@@ -47,7 +47,7 @@ The envelope decoder and the container layer are the two most-exposed parsing su
 
 A common evasion against signature-based detectors and unpackers is to scramble the parts a fast scanner keys on: flip the `MZ` of a PE, zero the `\x7fELF` of an ELF, mangle the Mach-O / DEX / class-file / wasm magic, rename `UPX0`/`UPX1` and corrupt the `UPX!` marker. These edits defeat a tool that identifies a format by a leading magic byte or a section name, but they do not change what the file actually is: the loader, the OS, or the runtime still has to find the real structure to execute it, so the structure is the one thing the adversary cannot remove.
 
-disrobe identifies a format by magic on the fast path, then falls back to structural validation when the magic is absent or wrong. The fallback parses far enough into the format's own header tables to confirm they refer to one another consistently, which keeps false positives low (a loose pattern match would not satisfy a full cross-referenced walk):
+`disrobe` identifies a format by magic on the fast path, then falls back to structural validation when the magic is absent or wrong. The fallback parses far enough into the format's own header tables to confirm they refer to one another consistently, which keeps false positives low (a loose pattern match would not satisfy a full cross-referenced walk):
 
 - **PE.** Resolve `e_lfanew` to a `PE\0\0` signature, then a COFF header with a known machine type, a PE32/PE32+ optional header, and a section table that fits the file. A corrupted `e_lfanew` itself is recovered by scanning for the `PE\0\0` whose following headers validate, so a flipped `MZ` and a mangled `e_lfanew` together still parse.
 - **ELF.** Validate the class / endianness / version bytes and confirm the program- and section-header table offsets, entry sizes, and counts are self-consistent against the declared entry sizes and the file length. A zeroed `\x7fELF` does not move any of those fields.
@@ -58,7 +58,7 @@ disrobe identifies a format by magic on the fast path, then falls back to struct
 - **JVM class file.** Confirm a major version in the JVM-known range and walk the constant pool (Utf8 lengths, long/double double-slots) to its end; a scrambled `0xCAFEBABE` still parses.
 - **wasm.** Confirm a version word of 1 and that the section id/size LEB128 stream validates end to end, terminating exactly at end of file; a scrambled `\0asm` still lifts.
 
-The structural detector is shared (`identify_by_structure`) so the central sniffer (`classify.rs`), the container detector, and the native packer and identity passes all benefit from the same validated logic, and every validator is bounds-checked against deliberately malformed input. Python `.pyc` / marshal detection is handled on a separate path and is not part of this fallback. The behavior is proven by adversarial tests that take real committed corpus samples, scramble their magic bytes, section names, and markers, and assert disrobe still detects the correct format and, where it unpacks or parses, still produces the correct recovered output.
+The structural detector is shared (`identify_by_structure`) so the central sniffer (`classify.rs`), the container detector, and the native packer and identity passes all benefit from the same validated logic, and every validator is bounds-checked against deliberately malformed input. Python `.pyc` / marshal detection is handled on a separate path and is not part of this fallback. The behavior is proven by adversarial tests that take real committed corpus samples, scramble their magic bytes, section names, and markers, and assert `disrobe` still detects the correct format and, where it unpacks or parses, still produces the correct recovered output.
 
 ## Boundary 2: untrusted `.dr` envelopes
 
@@ -95,26 +95,26 @@ This is the boundary an analyst can choose to *not* cross at all. Two distinct s
 | PyArmor v6/v7 dynamic-hook | `--allow-dynamic` | The obfuscated wrapper, in a watched subprocess, to capture marshal streams. Watchdog via `--dynamic-timeout` (default 60s). |
 | PyArmor BCC native-body lift | `--allow-bcc` | Ghidra-headless over the native body: the analysis tool runs, not the sample's logic in-process. |
 
-The default static paths (pickle symbolic VM, the v8 and v9-pro PyArmor peels) need no such gate: they parse and walk, they do not detonate. When dynamic execution is unavoidable, **run it inside a disposable, network-isolated sandbox**. disrobe gives you a watchdog and a captured-marshal manifest, but a dynamic hook is, by definition, executing attacker code.
+The default static paths (pickle symbolic VM, the v8 and v9-pro PyArmor peels) need no such gate: they parse and walk, they do not detonate. When dynamic execution is unavoidable, **run it inside a disposable, network-isolated sandbox**. `disrobe` gives you a watchdog and a captured-marshal manifest, but a dynamic hook is, by definition, executing attacker code.
 
 ## Non-execution stance (restated as an invariant)
 
 The default-static stance is a *design invariant*, not a configuration default that can drift:
 
-- disrobe does not unpickle. `disrobe pickle trace` walks the opcode stream **symbolically**, building the object graph without instantiating a single real object or resolving a single real global; `disrobe pickle safety` grades danger statically.
-- disrobe does not call `__reduce__`, does not run a packed binary, does not invoke a sample's entry point on any default path.
+- `disrobe` does not unpickle. `disrobe pickle trace` walks the opcode stream **symbolically**, building the object graph without instantiating a single real object or resolving a single real global; `disrobe pickle safety` grades danger statically.
+- `disrobe` does not call `__reduce__`, does not run a packed binary, does not invoke a sample's entry point on any default path.
 - Any way to make a *default* path execute a sample is a vulnerability, in scope for the [Security policy](security).
 
 ## Plugin and WASM isolation
 
-Where disrobe loads analysis logic as data rather than as native code, that logic runs sandboxed: WASM-hosted analysis executes inside a `wasmparser`-validated, memory-bounded interpreter with no ambient filesystem or network capability, so a malicious or malformed module can consume bounded compute and nothing more. This keeps the extensibility surface from becoming a fresh native-code execution boundary.
+Where `disrobe` loads analysis logic as data rather than as native code, that logic runs sandboxed: WASM-hosted analysis executes inside a `wasmparser`-validated, memory-bounded interpreter with no ambient filesystem or network capability, so a malicious or malformed module can consume bounded compute and nothing more. This keeps the extensibility surface from becoming a fresh native-code execution boundary.
 
 ## Supply chain
 
 The integrity of the *binary the analyst runs* is its own boundary:
 
 - **No untrusted bytecode in the public corpus.** The repository does not ship third-party copyrighted obfuscated bytecode; fixtures are either self-generated by `corpus/generate.{sh,ps1}` or referenced by BLAKE3 hash only. Every shipped fixture is pinned by hash in `corpus/native/packers/MANIFEST.toml` and sibling registries, and tests verify byte-identity before the parser ever sees the bytes.
-- **Signed releases.** Release artifacts are signed with cosign keyless OIDC and minisign; every cosign signature is recorded in the Rekor public transparency log. Verification commands are in the [Security policy](security).
+- **Signed releases.** Release artifacts are signed with cosign keyless OIDC, and every cosign signature is recorded in the Rekor public transparency log. Verification commands are in the [Security policy](security).
 - **Dependency hygiene.** `cargo deny` (advisories / bans / licenses / sources) runs on every push and weekly; `cargo audit` runs weekly. The clippy gate (`-D warnings`) is required for every commit on `main`.
 - **History hygiene.** CI runs on every push, and the local verification chain (clippy `-D warnings`, fmt, tests, `cargo deny`) is the enforced pre-push gate; commit authorship uses the GitHub noreply form so personal email never enters history.
 
@@ -122,10 +122,10 @@ The integrity of the *binary the analyst runs* is its own boundary:
 
 The threat model deliberately does **not** defend against:
 
-- **Decompilation-output correctness on adversarial bytecode.** disrobe will sometimes emit wrong source for hostile input; the round-trip metric exists to flag this. A non-byte-perfect decompile is correctness work, not a security boundary.
+- **Decompilation-output correctness on adversarial bytecode.** `disrobe` will sometimes emit wrong source for hostile input; the round-trip metric exists to flag this. A non-byte-perfect decompile is correctness work, not a security boundary.
 - **Compute exhaustion via *legitimate* input.** Decompiling a 66 MiB Hermes bundle is genuinely expensive; a slow-but-bounded decompile of real input is not a vulnerability. (Adversarial *amplification*, a tiny input that forces unbounded work, *is* in scope under Boundary 1.)
 - **Vulnerabilities inside wrapped third-party tools.** Ghidra, jadx, CFR, and friends have their own security channels; we forward where we can identify the upstream.
-- **Trusting the analyst.** disrobe assumes the operator is authorized and acting in good faith; it gates grey-zone protector behavior behind `--i-have-authorization` but does not, and cannot, adjudicate that authorization.
+- **Trusting the analyst.** `disrobe` assumes the operator is authorized and acting in good faith; paths that expose `--i-have-authorization` require that assertion, but the tool does not, and cannot, adjudicate authorization.
 
 ## Reporting
 

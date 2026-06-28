@@ -3,7 +3,6 @@
 **Getting started**
 - [Installation](installation)
 - [Quickstart](quickstart)
-- [Comparison](comparison)
 
 **Architecture**
 - [Overview](architecture)
@@ -11,13 +10,13 @@
 - [Passes and the capability model](passes)
 - [The chain runner](chain)
 - [The .dr envelope](envelope)
-- [LLM sidecar and provenance](llm-sidecar)
+- [Metadata sidecar and provenance](llm-sidecar)
 
 **Reverse-engineering toolkit**
 - [Supported families catalog](catalog)
 - [Anti-analysis defeat](anti-analysis)
 - [Queryable IR and capabilities](query)
-- [Recon with frisk](frisk)
+- [Recon, prowl, and indicators](frisk)
 
 **Language and format guides**
 - [Python](languages/python)

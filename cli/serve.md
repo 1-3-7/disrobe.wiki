@@ -1,6 +1,6 @@
 # The daemon: HTTP, gRPC, LSP, MCP
 
-`disrobe serve` runs disrobe as a long-lived service over four protocols. The core capability is the same (analyze bytes, return recovered artifacts), exposed through whichever transport fits the caller.
+`disrobe serve` runs `disrobe` as a long-lived service over four protocols. The core capability is the same (analyze bytes, return recovered artifacts), exposed through whichever transport fits the caller.
 
 ```sh
 disrobe serve                              # HTTP on 127.0.0.1:7373
@@ -56,7 +56,7 @@ Unknown fields in params are rejected (hard error). A `path` field is specifical
 
 ## MCP companion
 
-`--mcp` runs the rmcp-based Model Context Protocol companion, exposing disrobe's capabilities as MCP tools (`auto`, `decompile`, `ioc`, `behavior`, `strings`, `verify`, `rename`, `annot`, and `provenance_lookup`) so an MCP-aware agent (Claude Code, Cursor, and others) can call disrobe directly as a tool server. The standalone `disrobe-mcp` binary is equivalent. See the dedicated [MCP server integration page](integrations/mcp) for the full tool catalog and client registration.
+`--mcp` runs the rmcp-based Model Context Protocol companion, exposing `disrobe`'s capabilities as MCP tools (`auto`, `decompile`, `ioc`, `behavior`, `strings`, `verify`, `rename`, `annot`, and `provenance_lookup`) over stdio. The standalone `disrobe-mcp` binary is equivalent. See the dedicated [MCP server integration page](integrations/mcp) for the full tool catalog and client registration.
 
 ## Security posture
 

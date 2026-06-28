@@ -25,10 +25,10 @@ Most extraction happens implicitly inside `disrobe auto`, which detects a contai
 ```sh
 disrobe py extract package.whl --out extracted/
 disrobe auto installer.msi --out extracted/
-disrobe auto firmware.bin --out extracted/ --recursive --max-depth 6
+disrobe auto firmware-dir/ --out extracted/ --batch-max-depth 6
 ```
 
-`--recursive` enables recursive carve; `--max-depth` limits nesting depth (default 8).
+Directory inputs are batch-processed recursively; `--batch-max-depth` limits directory descent. Container nesting inside a detected artifact is governed by `--max-depth` (default 8).
 
 ## Safety guards
 

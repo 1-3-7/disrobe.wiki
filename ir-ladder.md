@@ -33,7 +33,7 @@ The final rendered source: Python, Java, Kotlin, C#, F#, VB, Rust, TypeScript, W
 
 - **Composition.** Because a pass only declares "I take rung N, I produce rung N+1," the chain runner can stitch passes from different crates without any of them knowing about each other.
 - **Honest partial recovery.** If a decompiler can climb to HIR but not cleanly render Surface, it can stop and emit the HIR/Disasm artifact with a `PARTIAL` or `SKELETON` confidence tier rather than fabricating source.
-- **Transcoding.** `disrobe-ir` carries a transcode registry keyed on `(from_version, from_rung, to_version, to_rung)`, so an envelope can be migrated across schema versions while staying at the same rung. `disrobe envelope migrate-check` validates that such a path exists and that every required capability stays satisfiable.
+- **Transcoding.** `disrobe-ir` carries a transcode registry keyed on `(from_version, from_rung, to_version, to_rung)`, so an envelope can be migrated across schema versions while staying at the same rung. `disrobe envelope migrate-check <from.dr> <to.dr>` validates that such a path exists and that every required capability stays satisfiable.
 
 ## Confidence tiers
 

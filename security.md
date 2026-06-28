@@ -6,7 +6,7 @@ The full security policy lives in [SECURITY.md](https://github.com/1-3-7/disrobe
 
 **Do not open a public issue for security reports.** Use GitHub's private advisory channel:
 
-→ <https://github.com/1-3-7/disrobe/security/advisories/new>
+Report at: <https://github.com/1-3-7/disrobe/security/advisories/new>
 
 Include a description and impact, a minimal reproducer (input bytes, command line, expected vs observed), the `disrobe --version` output, the OS/arch, and whether you have a candidate fix. Reports are acknowledged within 72 hours; high-severity fixes target 30 days, with same-week turnaround for parsing-of-untrusted-input issues. Reporters are credited (with their preferred handle) in the advisory and release notes; anonymous reports are welcome.
 
@@ -28,17 +28,16 @@ Include a description and impact, a minimal reproducer (input bytes, command lin
 
 ## Hardening posture
 
-`#![forbid(unsafe_code)]` workspace-wide (except the two pyo3-interop crates). Strict clippy gate on every commit. `cargo deny` on every push plus weekly; `cargo audit` weekly. Shared container quota machinery. BLAKE3-pinned fixtures. Loopback-default servers with a warning banner on non-loopback binds. Branch protection on `main` (1 approval + green CI + linear history + no force-push).
+The default parsing path is Rust and keeps `unsafe` out of format decoders. Unsafe blocks are restricted to audited boundary code such as C interop, WASM exports, archive/io shims, build/install helpers, and native-loader interfaces. Strict clippy runs on every commit. `cargo deny` runs on every push plus weekly; `cargo audit` runs weekly. Shared container quota machinery, BLAKE3-pinned fixtures, loopback-default servers, and a warning banner on non-loopback binds backstop the runtime surface. Branch protection on `main` requires review, green CI, linear history, and no force-push.
 
 ## Verifying release artifacts
 
-Release binaries are signed with cosign keyless OIDC (recorded in the Rekor transparency log) and minisign:
+Release binaries are signed with cosign keyless OIDC and recorded in the Rekor transparency log:
 
 ```sh
 cosign verify-blob \
   --certificate-identity-regexp '^https://github.com/1-3-7/disrobe/' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  --signature disrobe-<version>-<target>.tar.zst.sig \
   --bundle    disrobe-<version>-<target>.tar.zst.cosign.bundle \
   disrobe-<version>-<target>.tar.zst
 ```

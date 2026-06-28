@@ -1,6 +1,6 @@
 # Passes and the capability model
 
-A **pass** is the unit of work in disrobe. Each pass lives in its own crate, implements a shared trait, and declares the capabilities it requires and produces. The capability resolver is what allows arbitrary passes to chain.
+A **pass** is the unit of work in `disrobe`. Each pass lives in its own crate, implements a shared trait, and declares the capabilities it requires and produces. The capability resolver is what allows arbitrary passes to chain.
 
 ## Registered passes
 
@@ -18,6 +18,15 @@ Run `disrobe passes` for the live list. As of the current release:
 | `envelope` | `.dr` create / inspect / verify / diff / migrate-check. |
 | `query` | Query a Disasm-rung `.dr` IR: functions / calls-to / xrefs-to / string-decoders / complexity-over / capability sites. |
 | `capabilities` | Match a binary against built-in capability rules with evidence addresses and MITRE ATT&CK / MBC tags. |
+| `taint` | Track source-to-sink flows across normalized IR for native, Wasm, JVM, Dalvik, and `.dr` inputs. |
+| `frisk` | Scan files or recovered source trees for secrets, endpoints, cloud buckets, manifest exposure, and IOCs with file/line/column evidence. |
+| `prowl` | Harvest URLs and IOCs from public archives and threat-intel feeds with explicit network access, rate limits, filters, proxy support, and API-key/keyring support. |
+| `scan` | Scan raw bytes for leaked credentials. |
+| `ioc` | Extract URLs, domains, IPs, emails, paths, registry keys, wallets, and crypto constants, including one base64/hex decode layer. |
+| `indicators` | Merge `frisk`, `ioc`, and `prowl` JSON into `disrobe.indicators/v0` with per-indicator source provenance and target export. |
+| `strings` | Extract ASCII and UTF-16LE strings with optional XOR, base64, ROT, and stack-string decoding. |
+| `behavior` | Summarize static behavior across network, filesystem, process, registry, crypto, anti-analysis, and dynamic-code categories. |
+| `yara` | Parse YARA rules into a typed AST or generate a candidate rule from an artifact. |
 | `native` | Ghidra-headless decompile / symbol dump / unpack / devirt / entropy / crypto signatures / disasm / callgraph / patch / sigmaker / diff. |
 | `jvm` | Classfile / `.jar` / `.dex` / `.apk` decompile via CFR / Vineflower / Procyon / JADX. |
 | `apk` | AndroidManifest.xml decode + resource id-to-name map + signer-cert SHA-256. |
@@ -33,6 +42,7 @@ Run `disrobe passes` for the live list. As of the current release:
 | `swift` | Swift / ObjC class-dump + SwiftShield undo + Confidential XOR-decrypt. |
 | `as3` | ActionScript 3 `.swf` DoABC tag disasm. |
 | `flutter` | Dart AOT / libapp.so dump + obfuscation_map parse. |
+| `catalog` | List the live obfuscator, packer, protector, freezer, and bundler registry by ecosystem and recovery tier. |
 | `chain` | Explicit pass pipeline orchestrator. |
 | `serve` | HTTP daemon + WebSocket stream + LSP-stdio + gRPC + MCP. |
 

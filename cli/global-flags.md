@@ -26,13 +26,13 @@ These flags are accepted on every subcommand (they are declared `global = true` 
 | `--no-cache` | Bypass the `.dr` envelope cache. Output is identical with or without this; it is a performance toggle, not a correctness one. |
 | `--dry-run` | Report what would happen without writing any output. |
 
-## LLM sidecar flags
+## Metadata sidecar flags
 
-The full `--llm` family is also global. See [LLM sidecar and provenance](llm-sidecar) for the complete pack/category model. Summary:
+The metadata bundle flags are also global. See [metadata sidecar and provenance](llm-sidecar) for the complete pack/category model. Summary:
 
 | Flag | Effect |
 |---|---|
-| `--llm` | Alias for `--metadata-pack-4` (full bundle, auth-gated categories included). |
+| `--llm` | Compatibility alias for `--metadata-pack-4` (full bundle, auth-gated categories included). |
 | `--metadata-pack-1` | Pack-1: ast + disasm + symbols + strings. |
 | `--metadata-pack-2` | Pack-2: pack-1 + cfg + types + imports + provenance. |
 | `--metadata-pack-3` | Pack-3: pack-2 + dfg + signatures + constants + roundtrip + sourcemap + manifest. |
@@ -47,8 +47,8 @@ The full `--llm` family is also global. See [LLM sidecar and provenance](llm-sid
 | `--metadata-out <PATH>` | Override the bundle output path (default: `<stem>.disrobe.llm.json` next to the primary output). |
 | `--metadata-format <json\|jsonl\|cbor\|msgpack>` | Bundle serialization format (default `json`). |
 | `--llm-briefs` | Also emit `AGENTS.md` and `SKILL.md` reconstruction briefs next to the bundle. |
-| `--i-have-authorization` | Unlocks the auth-gated `decryption-keys` category and grey-zone protector behavior. |
+| `--i-have-authorization` | Unlocks auth-gated metadata categories and recovery paths that expose this gate. |
 
 ## The authorization gate
 
-`--i-have-authorization` is the single gate guarding behavior that is legally sensitive: grey-zone commercial-protector reversal and the `decryption-keys` LLM category. Without it, those paths refuse to run (`DR-CLI-0420` for decryption keys). It is your assertion that you are authorized to analyze the input under the statutory framing in [LEGAL.md](https://github.com/1-3-7/disrobe/blob/main/LEGAL.md).
+`--i-have-authorization` is the explicit assertion used by legally sensitive paths that expose an authorization gate. The `decryption-keys` metadata category refuses without it (`DR-CLI-0420`); language-specific commercial-protector paths document their own gate behavior. Passing the flag is your assertion that you are authorized to analyze the input under the statutory framing in [LEGAL.md](https://github.com/1-3-7/disrobe/blob/main/LEGAL.md).

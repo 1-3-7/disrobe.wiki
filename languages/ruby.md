@@ -9,7 +9,7 @@
 | Flavors detected | MRI source, YARV binary (`YARB` magic), mruby RITE, JRuby `.class`, TruffleRuby AOT, Ruby2Exe, Ocra |
 | YARV | IBF reader (iseqs, object table, literals) plus a decompiler driven by per-version opcode tables for Ruby 2.6 through 3.4 |
 | mruby | RITE reader covering format versions 0001-0007, 0030, 0200, and 0300, with irep disassembly and decompilation |
-| Fidelity | 100% opcode-multiset equivalence on a greeter fixture; 85% on a mixed-construct megafile (gate floor, CI-enforced); approximately 90% genuinely recoverable, the remainder an oracle artifact from comment-stripping magic pragmas |
+| Fidelity | 100% opcode-multiset equivalence on a greeter fixture; 98% on a mixed-construct megafile (gate floor, CI-enforced) |
 | Output | Analysis JSON plus a `.rb` source file carrying the decompiled body and a YARV disassembly trailer |
 
 ## Analyzing an artifact
@@ -43,7 +43,7 @@ For MRI source the summary reports token and definition counts. For YARV it adds
 
 ## Fidelity measurement
 
-A committed recompile-equivalence oracle compiles the recovered YARV source on the matching interpreter and diffs the opcode multiset. The gate asserts 100% equivalence on the greeter fixture and at least 85% on the megafile fixture; both run in CI. The roughly 5-point megafile gap is an oracle artifact: the oracle strips comment lines before recompiling, discarding the original's magic pragmas (`# frozen_string_literal: true` and similar), which shifts a handful of string and array literals to non-frozen opcodes.
+A committed recompile-equivalence oracle compiles the recovered YARV source on the matching interpreter and diffs the opcode multiset. The gate asserts 100% equivalence on the greeter fixture and at least 98% on the megafile fixture; both run in CI.
 
 ## Wrappers
 

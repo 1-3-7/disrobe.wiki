@@ -32,7 +32,7 @@ A non-existent target is a hard error (`DR-CLI-0350`).
 - **text**: a clean, aligned human report for the terminal.
 - **markdown**: a shareable report with tables, ready to paste into an issue or PR.
 - **json**: the machine-readable `disrobe.report/v1` document.
-- **html**: a single self-contained HTML file (printed to stdout; redirect to a `.html`). CSS is inlined; there is no JavaScript and no external/CDN reference, so it renders offline when double-clicked. Flat neutral-gray dark theme, single green accent, JetBrains-Mono numerics. Sections: input identity, a chain-topology flow, per-stage verdicts with inline SVG recovery bars, a recovery-tier histogram, the recovered-artifact inventory, and, when the input is still readable, an IOC table (defanged) plus a behavior / MITRE ATT&CK summary. Every interpolated value is HTML-escaped (XSS-safe), and the renderer uses no clock or randomness, so the document is byte-stable for identical report data.
+- **html**: a single self-contained HTML file (printed to stdout; redirect to a `.html`). CSS is inlined from the shared docs theme token file, with no JavaScript and no external/CDN reference, so it renders offline when double-clicked. Sections include input identity, a chain-topology flow, per-stage verdicts with generated recovery bars, a generated tier histogram, recovered artifacts, and, when the input is still readable, defanged IOC plus behavior / MITRE ATT&CK tables. Every interpolated value is HTML-escaped, and the renderer uses no clock or randomness, so identical report data produces byte-stable HTML.
 
 ### Single-run report contents
 

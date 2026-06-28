@@ -65,7 +65,7 @@ The extension activates automatically and starts `disrobe serve --stdio` as an L
 | `disrobe.scan` | Scan: leak credentials scanner |
 | `disrobe.startServer` | Manually start the LSP daemon |
 | `disrobe.stopServer` | Stop the LSP daemon |
-| `disrobe.showOutput` | Open the disrobe output channel |
+| `disrobe.showOutput` | Open the `disrobe` output channel |
 
 ## IDA Pro
 
@@ -79,7 +79,7 @@ The extension activates automatically and starts `disrobe serve --stdio` as an L
    - Windows: `%APPDATA%\Hex-Rays\IDA Pro\plugins\`
 2. Restart IDA Pro.
 
-The plugin registers all disrobe subcommands as menu actions under `Edit > Plugins > disrobe` and assigns default hotkeys. Invoking an action runs `disrobe <subcommand> <input_file_path>` on the file IDA has open and prints the output to the IDA output window.
+The plugin registers all `disrobe` subcommands as menu actions under `Edit > Plugins > disrobe` and assigns default hotkeys. Invoking an action runs `disrobe <subcommand> <input_file_path>` on the file IDA has open and prints the output to the IDA output window.
 
 **Actions and default hotkeys:**
 
@@ -105,6 +105,6 @@ The plugin registers all disrobe subcommands as menu actions under `Edit > Plugi
 2. In Ghidra: `Window > Script Manager`, click the refresh icon to pick up the new script.
 3. Double-click `DisrobeAnalyzer` in the script list to run it.
 
-When run, the script reads the path of the currently loaded program, shows a dialog to choose a disrobe action, shells out to the `disrobe` binary, and prints the output to the Ghidra console.
+When run, the script reads the path of the currently loaded program, shows a dialog to choose a `disrobe` action, shells out to the `disrobe` binary, and prints the output to the Ghidra console.
 
 To assign a keybinding, right-click `DisrobeAnalyzer` in the script list and choose `Assign Key Binding`.

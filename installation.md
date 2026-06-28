@@ -4,7 +4,7 @@
 
 ## Prebuilt binaries (recommended)
 
-Each tagged release attaches prebuilt, statically-linkable binaries for the common targets, alongside `SHA256SUMS`, a cosign keyless signature, and a minisign signature.
+Each tagged release attaches prebuilt, statically-linkable binaries for the common targets, alongside `SHA256SUMS` and a cosign keyless signature bundle per archive.
 
 | OS | Architectures |
 |---|---|
@@ -25,7 +25,6 @@ Each tagged release attaches prebuilt, statically-linkable binaries for the comm
    cosign verify-blob \
      --certificate-identity-regexp '^https://github.com/1-3-7/disrobe/' \
      --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-     --signature disrobe-<version>-<target>.tar.zst.sig \
      --bundle    disrobe-<version>-<target>.tar.zst.cosign.bundle \
      disrobe-<version>-<target>.tar.zst
    ```

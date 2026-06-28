@@ -6,7 +6,7 @@ Every **disrobe** operation follows one shape:
 disrobe <pass> <action> <input> [--out <path>] [flags]
 ```
 
-A few top-level commands (`auto`, `chain`, `scan`, `ioc`, `strings`, `behavior`, `identify`, `detect`, `query`, `capabilities`, `extract`, `report`, `diff`, `status`, `verify`, `passes`, `doctor`) take their arguments directly rather than through a pass/action pair.
+A few top-level commands take their arguments directly rather than through a pass/action pair: `auto`, `chain`, `scan`, `frisk`, `prowl`, `ioc`, `indicators`, `strings`, `behavior`, `identify`, `detect`, `catalog`, `query`, `capabilities`, `taint`, `extract`, `yara`, `report`, `diff`, `status`, `verify`, `passes`, `doctor`, `install`, `install-deps`, `init`, `config`, `context`, `annot`, `rename`, `bug-report`, `self-update`, `completions`, and `man`.
 
 ## Discovering the surface
 
@@ -14,6 +14,7 @@ A few top-level commands (`auto`, `chain`, `scan`, `ioc`, `strings`, `behavior`,
 disrobe --help                # every subcommand
 disrobe <pass> --help         # actions and flags for one pass, e.g. `disrobe py --help`
 disrobe passes                # one-line capability summary per registered pass
+disrobe catalog [ecosystem]   # supported families and recovery tiers
 disrobe explain DR-CLI-0030   # look up any error code
 ```
 

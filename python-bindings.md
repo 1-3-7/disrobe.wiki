@@ -60,15 +60,15 @@ Subclasses `_Report`. Adds one property:
 
 | Member | Signature | Notes |
 |---|---|---|
-| `llm` | `@property -> LlmBundle \| None` | Populated on LLM-wired passes; `None` otherwise |
+| `llm` | `@property -> LlmBundle \| None` | Populated when metadata output was requested; `None` otherwise |
 
-LLM-wired passes: `py_decompile`, `py_disasm`, `py_deob`, `pyarmor_detect`,
-`pyarmor_unpack`. Functions that build an LLM bundle accept
+Metadata-wired passes: `py_decompile`, `py_disasm`, `py_deob`, `pyarmor_detect`,
+`pyarmor_unpack`. Functions that build a metadata bundle accept
 `pack: Pack | None` where `Pack = Literal["pack-1", "pack-2", "pack-3", "pack-4"]`.
 
 ### `LlmBundle`
 
-A `TypedDict(total=False)` mirroring the `disrobe.metadata.llm.v1` on-disk schema.
+A `TypedDict(total=False)` mirroring the `disrobe.metadata.llm.v1` on-disk schema. The type name and schema id are stable API names; the payload is deterministic metadata, not model output.
 Keys present depend on which `pack` was requested.
 
 ```python
@@ -675,10 +675,10 @@ The sidecar `DrEnvelope` TypedDict (`bindings/python/dr-envelope.pyi`) mirrors
 the raw on-disk header shape: `magic`, `version`, `rung`, `flags`, `hot_len`,
 `cold_len`, `root_hash`.
 
-## LLM renders
+## Metadata renders
 
 `agents_md` and `skill_md` render the AGENTS.md and SKILL.md reconstruction
-briefs for a report from an LLM-enabled pass (or a bare bundle dict), returning
+briefs for a report with metadata attached (or a bare bundle dict), returning
 a `str`. `provenance` extracts tool/selection/input metadata as a typed
 `Provenance`. Passing a report whose `llm` slot is `None` raises `DisrobeError`.
 
@@ -712,10 +712,11 @@ See also [Python decompiler](languages/python) for the full decompiler design.
 
 ### `py_decompile`
 
-Decompiles a `.pyc` (with header) to source. 92.76% of CPython 3.14 stdlib
-code objects recompile to bytecode-equivalent output (5831 of 6286, CI floor
-90%). Legacy CPython 1.0-3.7: 79.6% proven-correct (CI floor 152 of 191;
-166 of 191 with the full interpreter zoo present).
+Decompiles a `.pyc` (with header) to source. Full CPython 3.14 stdlib coverage is
+92.43% per-code-object recompile equivalence (16880 of 18262); the pinned
+200-module corpus is 94.18% (5920 of 6286, CI floor 90%). Legacy CPython
+1.0-3.7: 79.6% proven-correct (CI floor 152 of 191; 166 of 191 with the full
+interpreter zoo present).
 
 ```python
 import disrobe
@@ -917,8 +918,8 @@ freezer families; reach it via `report.raw`.
 ## Hermes (React Native)
 
 All 8 functions in the committed hermesc-built HBC v96 sample lift at 100%
-op-coverage with 0 fallback ops. 122,633 functions lift with no failure on a
-production React Native bundle.
+op-coverage with 0 fallback ops. A 122,633-function production React Native
+bundle parses with no module-parse failure in the local scale harness.
 
 ```python
 import disrobe
@@ -977,8 +978,8 @@ swift_slice_count: int = swift.slice_count
 
 ## JVM and Android
 
-93.1% of JVM methods recompile error-free under javac (CI floor 122 of 131;
-128 of 131 measured with JDK 25). 99% of committed DEX classes pass `-Xverify:all`.
+131 of 131 JVM methods recompile error-free under javac (CI floor 131 of 131,
+JDK 25). 99% of committed DEX classes pass `-Xverify:all`.
 
 ```python
 import disrobe
@@ -1096,8 +1097,8 @@ available_count: int = backend_list.available_count
 
 ## WebAssembly
 
-100% op-coverage on 94 functions across 30 parseable corpus modules. 24 of
-24 execution-eligible functions are execution-equivalent under wasmtime.
+98.4% op-coverage on 126 functions across 36 parseable corpus modules (124 of
+126). 50 of 50 execution-eligible functions are execution-equivalent under wasmtime.
 
 ```python
 import disrobe
@@ -1129,9 +1130,9 @@ function_count: int | None = detection.function_count
 
 ## JavaScript
 
-Supports 11 bundlers: `webpack4`, `webpack5`/`webpack`, `vite`, `rollup`,
-`rolldown`, `esbuild`, `turbopack`, `bun`, `browserify`, `parcel`,
-`systemjs`. An unrecognised hint string raises `DisrobeError`.
+Detects 11 bundlers. The explicit target hint accepts `auto`, `webpack4`,
+`webpack5`/`webpack`, `vite`, `rollup`, `esbuild`, `turbopack`, and `bun`.
+An unrecognised hint string raises `DisrobeError`.
 
 ```python
 import disrobe
@@ -1165,7 +1166,8 @@ unbundled_hinted: JsUnbundle = disrobe.js_unbundle(bundle_source, bundler="webpa
 
 ## Lua
 
-Detects, decompiles, and deobfuscates 11 Lua obfuscator families. IronBrew2
+Detects, decompiles, and deobfuscates 14 Lua obfuscator families, with 16
+catalog entries once Luau and GLua dialect detectors are included. IronBrew2
 2.7.0 is reversed against real committed output with a Lua execution
 differential.
 
@@ -1501,7 +1503,7 @@ with open("module_patched.dr", "wb") as fh:
 fresh envelope with a recomputed integrity hash. The `set_instructions` and
 `set_symbols` methods replace the full list; `add_instruction` / `add_symbol`
 append. `set_metadata(key, value)` sets a single string key; `clear_metadata`
-resets all. `set_llm(sidecar)` attaches or removes the LLM sidecar dict.
+resets all. `set_llm(sidecar)` attaches or removes the metadata sidecar dict.
 
 | Member | Signature | Notes |
 |---|---|---|

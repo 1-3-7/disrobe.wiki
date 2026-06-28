@@ -6,6 +6,7 @@ The fastest path is `disrobe auto`: hand it a file and it fingerprints the input
 
 ```sh
 disrobe auto suspect.exe --out recovered/
+disrobe catalog native
 ```
 
 ```text
@@ -51,12 +52,18 @@ disrobe native unpack packed.exe --out unpacked.bin
 disrobe native symbols app.exe --out symbols.json
 disrobe go recover app --out symbols.json
 
+# Recon and catalog
+disrobe frisk recovered/ --format json > frisk.json
+disrobe prowl example.com --subs --sources wayback,urlscan,crtsh --format json > prowl.json
+disrobe indicators frisk.json prowl.json --targets-only > targets.txt
+disrobe catalog python
+
 # Mobile / Lua / others
 disrobe hermes decompile index.android.bundle --out surface/
 disrobe flutter dump libapp.so --out layout.json
 disrobe lua decompile script.luac --out script.lua
 disrobe ruby decompile app.rb
-disrobe php decode payload.php --out clean.php
+disrobe php decode payload.php --out out/payload-php/
 disrobe beam parse module.beam
 ```
 
@@ -79,12 +86,12 @@ disrobe envelope inspect out/final/module.dr
 disrobe verify out/final/module.dr
 ```
 
-## Generating an LLM sidecar
+## Generating a metadata sidecar
 
-Add `--llm` to any pass to emit a schema-conforming metadata bundle next to the recovered artifact, ready for a coding agent to consume:
+Add `--metadata-pack-4` to any pass to emit a schema-conforming metadata bundle next to the recovered artifact:
 
 ```sh
-disrobe py decompile module.pyc --out recovered/ --llm --llm-briefs
+disrobe py decompile module.pyc --out recovered/ --metadata-pack-4 --llm-briefs
 ```
 
-See [LLM sidecar and provenance](llm-sidecar) for the full category and pack model.
+See [metadata sidecar and provenance](llm-sidecar) for the full category and pack model.

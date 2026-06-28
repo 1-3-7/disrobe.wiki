@@ -33,10 +33,10 @@ disrobe verify source.dr               # convenience alias
 disrobe envelope diff a.dr b.dr        # version, rung, flags, root hash, producer, capabilities, provenance
 
 # Validate a migration is sound before performing it
-disrobe envelope migrate-check a.dr --to-version 0.10.0 --to-rung surface
+disrobe envelope migrate-check source.dr target.dr
 ```
 
-`migrate-check` answers a precise question: can this envelope be transcoded from its `(version, rung)` to the target `(version, rung)` such that a transcode path exists *and* every `Requires` capability remains satisfiable? It is how **disrobe** stays sound across schema bumps without silently dropping capability guarantees.
+`migrate-check` answers a precise question: can the source envelope be transcoded to the target envelope's `(version, rung)` such that a transcode path exists *and* every `Requires` capability remains satisfiable? It is how **disrobe** stays sound across schema bumps without silently dropping capability guarantees.
 
 ## Transcoding across schema versions
 

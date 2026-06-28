@@ -1,13 +1,13 @@
 # Python
 
-Python is **disrobe**'s most contested and most developed ecosystem. It ships an **in-house Rust decompiler** as the product, never a wrapper around pycdc, pylingual, decompyle3, or uncompyle6 (those are benchmark competitors, available only as optional `--backend` fallbacks).
+Python is **disrobe**'s most contested and most developed ecosystem. It ships an **in-house Rust decompiler** as the product, never a wrapper around pycdc, pylingual, decompyle3, or uncompyle6. Those tools are benchmark competitors, not selectable fallbacks in the shipped Python decompile command.
 
 ## At a glance
 
 | Layer | Coverage |
 |---|---|
 | Bytecode disassembly | CPython 1.0-3.15, PyPy, MicroPython `.mpy` v0-v6, Jython, IronPython, Brython |
-| Decompilation | In-house engine across CPython 1.0-3.15 with per-version opcode dispatch; 92.76% per-code-object recompile-equivalence on a pinned 200-module CPython 3.14 stdlib corpus (5831 of 6286, above a 90% CI floor), and the legacy 1.0-3.7 band asserts a CI floor of 152 of 191 proven-correct (67 by recompile-equivalence, the rest by structural token-match) |
+| Decompilation | In-house engine across CPython 1.0-3.15 with per-version opcode dispatch; 92.43% per-code-object recompile-equivalence on the full CPython 3.14 stdlib (16880 of 18262), 94.18% on the pinned 200-module corpus (5920 of 6286, above a 90% CI floor), and the legacy 1.0-3.7 band asserts a CI floor of 152 of 191 proven-correct (67 by recompile-equivalence, the rest by structural token-match) |
 | Modern constructs | `match`, walrus, f-strings and PEP 750 t-strings, exception groups, PEP 695/696/709 |
 | Freezers | PyInstaller 2.x-6.20+, Nuitka, cx_Freeze, py2exe, PyOxidizer, shiv, pex, Briefcase, SourceDefender |
 | Protectors | PyArmor v6-v9-pro and 18 source obfuscators with an AST-evaluator backend |
@@ -16,11 +16,11 @@ Python is **disrobe**'s most contested and most developed ecosystem. It ships an
 
 ```sh
 disrobe py decompile module.pyc --out recovered/
-disrobe py decompile module.pyc --out recovered/ --backend native    # default; deterministic, no external tools
+disrobe py decompile module.pyc --out recovered/ --backend native    # accepted for explicitness; native is the only backend
 disrobe py decompile module.pyc --out recovered/ --emit source,disasm,ast
 ```
 
-The default `native` backend is the in-tree engine: it runs a frame-tree pre-pass, per-version opcode dispatch, and then round-trip verification. The optional `--backend pycdc|decompyle3|uncompyle6` flags shell out to those external tools (which must be on `PATH`) purely for benchmark comparison; they are never the default.
+The `native` backend is the in-tree engine: it runs a frame-tree pre-pass, per-version opcode dispatch, and then round-trip verification. `--backend native` is accepted for explicitness; no external Python decompiler backend is exposed by this command.
 
 ### How the in-house engine works
 
@@ -30,7 +30,7 @@ The default `native` backend is the in-tree engine: it runs a frame-tree pre-pas
 
 ### Measured equivalence
 
-The per-code-object figure is measured against an independent oracle, not the tool's own output: each recovered module is recompiled on CPython 3.14.5 and its code objects are diffed against the originals. On a pinned 200-module stdlib corpus (6286 code objects) the rate is **92.76%** (5831 of 6286), above a 90% floor a committed CI gate enforces (`arbitrary_recompile_gate.rs`). uncompyle6 stops near 3.8 and decompyle3 near 3.9; the ML-based decompilers self-flag benchmark contamination, and there is no model here to contaminate.
+The per-code-object figure is measured against an independent oracle, not the tool's own output: each recovered module is recompiled on CPython 3.14.5 and its code objects are diffed against the originals. The full stdlib measurement is **92.43%** (16880 of 18262 code objects across 571 modules). On the pinned 200-module corpus (6286 code objects) the rate is **94.18%** (5920 of 6286), above a 90% floor a committed CI gate enforces (`arbitrary_recompile_gate.rs`). uncompyle6 stops near 3.8 and decompyle3 near 3.9; the ML-based decompilers self-flag benchmark contamination, and there is no model here to contaminate.
 
 ## Disassembling
 
