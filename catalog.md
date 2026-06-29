@@ -1,6 +1,6 @@
 # Supported families catalog
 
-This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler **disrobe** recognizes, with the support tier for each. The live CLI view is `disrobe catalog [ecosystem]`; the current binary reports 167 families across 15 ecosystems. The counts come from the in-tree catalog tables (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, each pass `chain_detector.rs` `CATALOG_COUNT`, `crates/disrobe-pass-dotnet/src/protectors.rs`, `crates/disrobe-pass-jvm/src/protectors.rs` and `rasp.rs`), so they match the binary, not a hand-kept list.
+This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler `disrobe` recognizes, with the support tier for each. The live CLI view is `disrobe catalog [ecosystem]`; the current binary reports 167 families across 15 ecosystems. The counts come from the in-tree catalog tables (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, each pass `chain_detector.rs` `CATALOG_COUNT`, `crates/disrobe-pass-dotnet/src/protectors.rs`, `crates/disrobe-pass-jvm/src/protectors.rs` and `rasp.rs`), so they match the binary, not a hand-kept list.
 
 ```sh
 disrobe catalog
@@ -94,7 +94,7 @@ Stacked eval-chain obfuscation (FOPO, Better PHP Obfuscator, and the base64/gzin
 
 | Ecosystem | Coverage |
 |---|---|
-| **Go** | garble report graded None / Detected / Partial / Full; `garble -literals` rodata-key literals rebuilt via init-thunk emulation. Type names resolved above an 85% floor on the committed go1.26.3 fixture. |
+| **Go** | garble report graded None / Detected / Partial / Full; `garble -literals` simple and full-key literals recovered through static blob pairing plus bounded x86-64 thunk/inline emulation. Type names resolved above an 85% floor on the committed go1.26.3 fixture. |
 | **Ruby** | MRI/YARV 2.6-3.4 and mruby recompile-equivalence decompile; Ruby2Exe and Ocra freezers detected; JRuby and TruffleRuby AOT classified. |
 | **BEAM** | `.beam` and `.ez` chunk parse, Core Erlang lift, Elixir `Dbgi` quoted-AST recovery. |
 | **Swift / Obj-C** | Mach-O class-dump plus SwiftConfidential and SwiftShield rename-undo. |
