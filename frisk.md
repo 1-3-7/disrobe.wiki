@@ -111,6 +111,7 @@ Important flags:
 | `--per-host-rps <RPS>` | Per-host request rate, default 4; `0` disables. |
 | `--max-pages <N>` | Max paginated requests per source, default 50. |
 | `--max-urls <N>` | Max retained URLs, default 1000000. |
+| `--max-iocs <N>` | Max retained IOCs, default 1000000. |
 | `--retries <N>` | Retries on 429/5xx, default 3. |
 | `--api-key <PROVIDER=KEY>` | Provide a key for one run. Prefer env vars or keyring for normal use. |
 

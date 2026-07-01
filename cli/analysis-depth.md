@@ -47,7 +47,7 @@ disrobe prowl keyring set virustotal
 
 The source labels are `wayback`, `commoncrawl`, `otx`, `urlscan`, `crtsh`, `urlhaus`, `threatfox`, and `virustotal` (`vt` alias). API keys resolve in this order: `--api-key provider=key`, provider environment variable (`PROWL_<PROVIDER>_API_KEY` or the provider's conventional variable), OS keyring, then a permissions-checked TOML config. Required-key providers without a key are skipped with a provider status rather than failing the whole harvest.
 
-Filters are bounded and deterministic: `--blacklist` drops extensions, `--from`/`--to` constrain Wayback dates, `--mc`/`--fc` include or exclude HTTP status codes, `--mt`/`--ft` include or exclude MIME substrings, `--ioc` keeps selected IOC classes, `--fp` collapses URLs that differ only by query values, and `--no-iocs` suppresses derived IOC extraction. `--timeout`, `--concurrency`, `--per-host-rps`, `--max-pages`, `--max-urls`, and `--retries` cap network and memory use.
+Filters are bounded and deterministic: `--blacklist` drops extensions, `--from`/`--to` constrain Wayback dates, `--mc`/`--fc` include or exclude HTTP status codes, `--mt`/`--ft` include or exclude MIME substrings, `--ioc` keeps selected IOC classes, `--fp` collapses URLs that differ only by query values, and `--no-iocs` suppresses derived IOC extraction. `--timeout`, `--concurrency`, `--per-host-rps`, `--max-pages`, `--max-urls`, `--max-iocs`, and `--retries` cap network and memory use.
 
 ## IOC extraction
 
