@@ -21,7 +21,7 @@ disrobe catalog native
 - `PE -> UPX -> rust-demangle -> symbol recovery`
 - `PyInstaller -> PyArmor -> .pyc decompile`
 - `APK -> dex -> JADX + Smali + manifest`
-- `Electron .asar -> webcrack -> source`
+- `Electron .asar -> unbundle -> source`
 
 Use `--capture-stages` to mirror every executed pass's byte-exact output under `<out>/NN-<pass>/` and link the terminal stage(s) under `<out>/final/`. Cap the chain depth with `--max-depth` (default 8).
 

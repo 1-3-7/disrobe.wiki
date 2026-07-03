@@ -23,7 +23,7 @@ disrobe dotnet backends                  # report available .NET backends on PAT
 
 ## Obfuscator reversal
 
-**disrobe** detects 20 protector families. Recovery depth varies by protector and by what is statically present in the artifact. The model for in-house recovery is the same one used by the JVM and Lua passes: locate the decryptor method or key inside the assembly and emulate it over the encrypted data through the in-house CIL stack-machine, never a re-derived or hard-coded key.
+**disrobe** detects 21 protector families. Recovery depth varies by protector and by what is statically present in the artifact. The model for in-house recovery is the same one used by the JVM and Lua passes: locate the decryptor method or key inside the assembly and emulate it over the encrypted data through the in-house CIL stack-machine, never a re-derived or hard-coded key.
 
 Reversed on a real committed sample (plaintext recovered from the artifact, plaintext-absent oracle):
 

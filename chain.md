@@ -15,7 +15,7 @@ Representative chains:
 - `PE -> UPX -> rust-demangle`
 - `PyInstaller -> PyArmor -> .pyc decompile`
 - `APK -> dex -> JADX + Smali + manifest`
-- `Electron .asar -> webcrack -> source`
+- `Electron .asar -> unbundle -> source`
 
 ## Explicit chains
 
