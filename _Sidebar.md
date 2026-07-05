@@ -6,6 +6,7 @@
 
 **Architecture**
 - [Overview](architecture)
+- [Whitepaper: deterministic static recovery](architecture/whitepaper)
 - [The five-rung IR ladder](ir-ladder)
 - [Passes and the capability model](passes)
 - [The chain runner](chain)
