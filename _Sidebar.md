@@ -8,7 +8,7 @@
 - [Overview](architecture)
 - [Whitepaper: deterministic static recovery](architecture/whitepaper)
 - [The five-rung IR ladder](ir-ladder)
-- [Passes and the capability model](passes)
+- [Passes and pass selection](passes)
 - [The chain runner](chain)
 - [The .dr envelope](envelope)
 - [Metadata sidecar and provenance](llm-sidecar)
