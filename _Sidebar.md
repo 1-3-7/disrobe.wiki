@@ -12,7 +12,6 @@
 - [The chain runner](chain)
 - [The .dr envelope](envelope)
 - [Metadata sidecar and provenance](llm-sidecar)
-- [Architecture decisions](decisions)
 
 **Reverse-engineering toolkit**
 - [Supported families catalog](catalog)
