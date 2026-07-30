@@ -1097,8 +1097,10 @@ available_count: int = backend_list.available_count
 
 ## WebAssembly
 
-100% op-coverage on 133 functions across 38 parseable corpus modules (133 of
-133). 57 of 57 execution-eligible functions are execution-equivalent under wasmtime.
+1034 of 1034 opcodes lowered across the 38 parseable corpus modules (133 of 133
+functions), against an instruction inventory `wasm-tools` produced rather than
+disrobe. 57 of 57 execution-eligible functions are execution-equivalent under
+wasmtime.
 
 ```python
 import disrobe
@@ -1339,8 +1341,10 @@ transformation_count: int = ps_deob.transformation_count
 
 ## Containers
 
-<!-- m:containers_formats -->100<!-- /m --> container families detected and extracted in-tree. See [container docs](languages/containers)
-for the full family list.
+<!-- m:containers_formats -->100<!-- /m --> container families are detected and carry an in-tree extractor.
+<!-- roster-breadth:containers-exercised -->33<!-- /roster-breadth --> of them are driven to member
+bytes by an input this repository commits. See [container docs](languages/containers) for the
+full family list.
 
 ```python
 import disrobe
