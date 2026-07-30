@@ -3,6 +3,7 @@
 **Getting started**
 - [Installation](installation)
 - [Quickstart](quickstart)
+- [Reading a result](reading-a-result)
 
 **Architecture**
 - [Overview](architecture)
@@ -26,6 +27,8 @@
 - [JVM and Android](languages/jvm-android)
 - [.NET / CIL](languages/dotnet)
 - [Native (PE / ELF / Mach-O)](languages/native)
+  - [Native decompile](languages/native-decompile)
+  - [Native unpacking and devirtualization](languages/native-unpack)
 - [Go](languages/go)
 - [Lua](languages/lua)
 - [PHP](languages/php)

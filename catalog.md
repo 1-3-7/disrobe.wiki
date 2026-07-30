@@ -1,6 +1,8 @@
 # Supported families catalog
 
-This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler `disrobe` recognizes, with the support tier for each. The live CLI view is `disrobe catalog [ecosystem]`; the current binary reports 169 families across 15 ecosystems. The counts come from the in-tree catalog tables (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, each pass `chain_detector.rs` `CATALOG_COUNT`, `crates/disrobe-pass-dotnet/src/protectors.rs`, `crates/disrobe-pass-jvm/src/protectors.rs` and `rasp.rs`), so they match the binary, not a hand-kept list.
+This is the authoritative per-ecosystem list of every packer, obfuscator, protector, freezer, and bundler `disrobe` recognizes, with the support tier for each. The live CLI view is `disrobe catalog [ecosystem]`; a default build, which turns the `full` feature on, reports 169 families across 15 ecosystems, and the totals on this page are the `full` ones. Most catalogs sit behind a cargo feature, so a build with features trimmed registers fewer catalogs and reports a smaller total.
+
+`cargo run -p xtask -- regen --check` re-derives the headline total, the native tier split, and the per-pass counts in the tables below from the tables the binary itself carries (`Packer` in `crates/disrobe-pass-native/src/packers/mod.rs`, `CATALOG_COUNT` in each pass `chain_detector.rs`, `Protector::ALL` in `crates/disrobe-pass-dotnet/src/protectors.rs`, and `RaspVendor` in `crates/disrobe-pass-jvm/src/rasp.rs`), so a family added to the binary without this page moving with it fails that check. Two rows count something no catalog table holds, `Freezers / packagers` and `JS bundlers (unbundler)`; for those the check compares the published count against the family list beside it, which keeps the two halves of a row consistent but proves neither against the binary.
 
 ```sh
 disrobe catalog
@@ -8,11 +10,15 @@ disrobe catalog native
 disrobe catalog python --json
 ```
 
-Three words describe how far recovery goes:
+Three words describe how far recovery goes for a family, the same three the README uses:
 
 - **Recover**: real recovered output (source, bytes, or structure), measured against an independent oracle where one exists.
-- **Detect + carve**: the layer is identified and any intact parts are extracted, without full reversal.
-- **Wall**: no static tool can recover it without the runtime key, the live process, or the network-fetched payload.
+- **Partial**: the layer is identified and what is intact is extracted or peeled, with the residual stated.
+- **Detect-only**: identification plus a stated reason the rest cannot be recovered statically.
+
+A **wall** is the strongest case of detect-only: the data is not in the artifact at all, so no static tool recovers it without the runtime key, the live process, or the network-fetched payload. Every wall is detect-only, and detect-only also covers families that are identified but reported without static recovery. Detect-only is a useful triage result and not a failed analysis: see [refusal is a result](Home#refusal-is-a-result) for why, and [reading a result](reading-a-result) for what to do with one.
+
+`disrobe catalog` prints the same three tiers with the `SupportQuality` labels the binary carries (`crates/disrobe-core/src/chain/obfuscator_catalog.rs`), where `full` is the Recover tier: `[full]`, `[partial]`, `[detect-only]`.
 
 The `disrobe auto` chain at the bottom is what stitches these together: it fingerprints the input, runs the matching pass, re-fingerprints the output, and repeats until nothing else applies.
 
