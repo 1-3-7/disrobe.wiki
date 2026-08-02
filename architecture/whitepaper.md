@@ -40,9 +40,7 @@ method with verbatim code, and an evaluation graded by an independent oracle, wi
 limitations stated beside the results rather than in a footnote.
 
 Every number in this document is read directly from committed sources, a committed test, a
-committed data file, or a commit in the repository's own history; none is estimated. The one
-exception is called out where it appears: the 54.5% whole-module Python rate is a harness output that
-no committed file records the count for. Figures
+committed data file, or a commit in the repository's own history; none is estimated. Figures
 are per code object, per method, or per function unless stated otherwise, and a percentage is given
 with the counts behind it wherever those counts exist. Where a measurement
 depends on a compiler's code generation, the number reported is a CI-enforced floor set below
@@ -984,18 +982,15 @@ crate's own provenance record labels the full-stdlib number as "the honest repre
 200-module pinned corpus over-represents recoverable modules)".
 
 The whole-module exact figure, where a module counts only if every one of its code objects is
-equivalent, is 54.5% of the <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules in the pinned corpus, and it is measured only on that corpus.
-That figure is weaker evidence than the per-object one in two ways. It is a local measurement: the
-gate reads the harness's `module_pct` field and prints it, but no floor asserts it, so unlike the
-per-object rate it is not CI-enforced. It is also the one figure in this paper with no numerator on
-record: the harness computes `module_pct` as a rounded percentage
-(`tests/harness/py_arbitrary_measure.py`, the JSON summary), the gate prints it without storing the
-module count behind it, and no committed data file publishes that count, so the figure is
-reproducible by re-running the harness but is not readable from a data file the way the per-object
-counts are. There is no
+equivalent, is 122 of the <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules in the pinned corpus, 61.0%, and it is measured only on that corpus.
+That figure is weaker evidence than the per-object one in one way rather than two. It carries its own
+numerator: `MODULES_EXACT_FLOOR = 122` in `tests/arbitrary_recompile_gate.rs` floors the count of
+modules whose every code object came back equivalent, in the same CI gate that floors the per-object
+rate, so a whole-module regression fails the run instead of being printed and forgotten. What stays
+weaker is the population: it is measured on the pinned 200 rather than on the full stdlib. There is no
 full-stdlib whole-module figure; since the pinned corpus over-represents recoverable modules, the
 full-stdlib whole-module rate would be lower still, not higher. The gap between the <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-object
-rate and the 54.5% per-module rate is the honest center of the evaluation, not a footnote, and the
+rate and the 61.0% per-module rate is the honest center of the evaluation, not a footnote, and the
 two numbers are not even on the same corpus: a module passes only when all of its typically dozens of
 code objects pass, so a small per-object miss rate compounds into a large per-module miss rate. A
 module with fifty functions and a 92% per-object rate carries under a 2% chance that all fifty pass,
@@ -1006,7 +1001,7 @@ improvement because it is granular and monotonic; the per-module figure is the e
 deliberately reported as the harder, lower number. These figures are not re-measured here.
 
 The per-object measurement is enforced as a regression gate, not asserted. The CI gate runs the same harness
-over the 200-module pinned corpus (the corpus behind both the <!-- m:py_stdlib_pinned_pct -->96.6%<!-- /m --> and the 54.5% figures), parses its JSON, and
+over the 200-module pinned corpus (the corpus behind both the <!-- m:py_stdlib_pinned_pct -->96.6%<!-- /m --> and the 61.0% figures), parses its JSON, and
 holds the per-object rate above a floor of 96.60%; the full-stdlib <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> comes from running that
 harness over the entire Lib rather than the pinned list:
 
@@ -2227,7 +2222,7 @@ Here it is the whole image: the test walks every entry in the original PE's sect
 denominator, not only `.text`, `.rdata`, and `.data`. A percentage computed over the narrower
 executable-and-data span is a different measurement and is not what these floors assert.
 
-The locked assertions are as follows. For the nrv2b and LZMA fixtures the `.text` and `.pdata` sections recover byte-identically, at zero differences, and that is the whole of what the LZMA fixture asserts: it carries no whole-image content floor. The nrv2b whole-image content floor is 96.0% (`FLOOR_PCT` in `crates/disrobe-pass-native/tests/upx_unpack_all.rs`). The large nrv2e fixtures set floors of 96% for the `rg` binary and 98% for the `git` binary:
+The locked assertions are as follows, and they do not all carry the same weight, so each is marked. For the nrv2b and LZMA fixtures the `.text` and `.pdata` sections recover byte-identically, at zero differences `[CI]`, and that is the whole of what the LZMA fixture asserts: it carries no whole-image content floor. The nrv2b whole-image content floor is 96.0% `[CI]` (`FLOOR_PCT` in `crates/disrobe-pass-native/tests/upx_unpack_all.rs`). The large nrv2e fixtures set floors of 96% for the `rg` binary and 98% for the `git` binary, both `[local]`, because neither input is committed:
 
 ```rust
     assert!(
@@ -2245,9 +2240,11 @@ The locked assertions are as follows. For the nrv2b and LZMA fixtures the `.text
 ```
 `crates/disrobe-pass-native/tests/upx_unpack_all.rs`, the nrv2e `git` fixture
 
-The range 96 to 98 percent is the floor these UPX fixtures hold on whole-image content bytes. It is a lower bound, not a measurement: each test computes and prints its own content-recovery percentage but no constant records it, so the published figure is the floor the gate enforces and the measured value sits above it. The executable code itself is exact rather than floored.
+Those three floors are not one range and must not be read as one. Only the 96.0% nrv2b floor is `[CI]`; the 96% `rg` and 98% `git` floors are `[local]`, and quoting a 96 to 98 percent band would blend a figure every reader reproduces with two that no reader does. Each is a lower bound rather than a measurement: every test computes and prints its own content-recovery percentage but no constant records it, so the published figure is the floor the gate enforces and the measured value sits above it. The executable code itself is exact rather than floored.
 
-Only part of that range reproduces from a clean checkout, and the difference is the fixture, not the code. The nrv2b pair and the LZMA pair are committed (`corpus/native/packers/upx/hello.original.exe`, `hello.packed.nrv2b.exe`, `hello.packed.lzma.exe`, and the matching entries in `COMMITTED_FIXTURES`, `crates/disrobe-pass-native/tests/support/packer_fixture.rs`), so the two byte-identical `.text` and `.pdata` assertions and the 96.0% nrv2b whole-image floor run on any checkout. The `rg` and `git` nrv2e inputs are multi-megabyte real binaries that are not committed and are not listed as committed fixtures, so `load_fixture` returns nothing and both tests print `skip: rg.packed.upx.exe missing` and return without asserting their 96% and 98% floors. Setting `DISROBE_REQUIRE_PACKER_FIXTURES` to `all` turns an absent fixture into a failure instead of a skip (`packer_fixture.rs`, `requirement_from_value`), which is how a local run with the large binaries present is prevented from silently degrading to the committed subset. Read the 98% as a floor that holds where the input is supplied, not as a figure a stranger reproduces by cloning.
+Which of the three reproduces from a clean checkout is a question about the fixture, not the code. The nrv2b pair and the LZMA pair are committed (`corpus/native/packers/upx/hello.original.exe`, `hello.packed.nrv2b.exe`, `hello.packed.lzma.exe`, and the matching entries in `COMMITTED_FIXTURES`, `crates/disrobe-pass-native/tests/support/packer_fixture.rs`), so the two byte-identical `.text` and `.pdata` assertions and the 96.0% nrv2b whole-image floor run on any checkout. The `rg` and `git` nrv2e inputs are multi-megabyte real binaries that are not committed and are not listed as committed fixtures, so `load_fixture` returns nothing and both tests print `skip: rg.packed.upx.exe missing` and return without asserting their 96% and 98% floors. Setting `DISROBE_REQUIRE_PACKER_FIXTURES` to `all` turns an absent fixture into a failure instead of a skip (`packer_fixture.rs`, `requirement_from_value`), which is how a local run with the large binaries present is prevented from silently degrading to the committed subset.
+
+The two `[local]` floors are not equally recoverable either, and `corpus/native/packers/MANIFEST.toml` now records which is which. The `rg` input is the ripgrep 15.1.0 win64 release, pinned by version and hash, so a reader can fetch it and re-derive the 96% floor; the manifest marks it `local`. The `git` input is a `git.exe` whose Git for Windows release was never recorded, only its hash, so nobody can obtain it and nobody can re-derive the 98% floor; the manifest marks it `local-unobtainable` and states that reason on the row. Read the 98% as the weakest figure on this page: a floor that held once, on this machine, against an input that cannot be handed to anyone.
 
 ### 4.3 Recover-or-sound-reject
 
@@ -2302,7 +2299,7 @@ The oracles are run under a three-operating-system matrix so that a platform-spe
 
 The full test job runs on the same three-way matrix (`.github/workflows/ci.yml`, the `test` job matrix) with the toolchains the differentials need provisioned in the environment: CPython 3.8 through 3.14 via uv, Temurin JDK 25, Ruby 3.4, the .NET 9 SDK the .NET IL-equivalence floors are measured with, and the z3 solver the MBA corpus is graded against (`.github/workflows/ci.yml`, the `test` job provisioning steps).
 
-Not every oracle is on all three legs, and the exceptions matter when reading a floor. Erlang/OTP 27 is provisioned only on the Linux leg, so the BEAM recompile-equivalence floor cited below is enforced there and skips elsewhere with a stated reason. The `execution-differentials` job is a single Linux job rather than a matrix leg (`runs-on: ubuntu-latest`), and it is what installs Lua 5.4, LuaJIT, luau, PHP 8.3 with opcache, and Node 24 so the re-execution oracles run against genuine interpreters rather than stubs (`.github/workflows/ci.yml`, the `execution-differentials` job). Those interpreter differentials therefore carry a one-platform guarantee, not a three-platform one; the three-platform claim covers the `check` and `test` jobs. Lint runs under `-D warnings` with `unreachable_pub`, `missing_debug_implementations`, and `unused` promoted to errors (`.github/workflows/ci.yml`, the `clippy` job), and a minimum-supported-Rust job pins the toolchain to 1.95.0 so that a portability regression in the language edition is caught as well (`.github/workflows/ci.yml`, the `msrv` job).
+Not every oracle is on all three legs, and the exceptions matter when reading a floor. Erlang/OTP 27.3.4 is provisioned only on the Linux leg, so the BEAM recompile-execution figure cited below is enforced there and reports itself as unmeasured elsewhere when the toolchain is absent. The `execution-differentials` job is a single Linux job rather than a matrix leg (`runs-on: ubuntu-latest`), and it is what installs Lua 5.4, LuaJIT, luau, PHP 8.3 with opcache, and Node 24 so the re-execution oracles run against genuine interpreters rather than stubs (`.github/workflows/ci.yml`, the `execution-differentials` job). Those interpreter differentials therefore carry a one-platform guarantee, not a three-platform one; the three-platform claim covers the `check` and `test` jobs. Lint runs under `-D warnings` with `unreachable_pub`, `missing_debug_implementations`, and `unused` promoted to errors (`.github/workflows/ci.yml`, the `clippy` job), and a minimum-supported-Rust job pins the toolchain to 1.95.0 so that a portability regression in the language edition is caught as well (`.github/workflows/ci.yml`, the `msrv` job).
 
 #### 4.4.2 Platform gates instead of platform lies
 
@@ -2362,25 +2359,28 @@ Where a measurement varies with compiler version or optimization but has a prova
 - **JVM, head-to-head recompile: 131 of a pinned `METHOD_TOTAL = 131`.** `RECOMPILE_FLOOR = 131` in `crates/disrobe-pass-jvm/tests/jadx_head_to_head.rs`, and the test fails if that denominator drifts.
 - **.NET, whole-type IL equivalence: 66 methods, denominator computed at run time.** `crates/disrobe-pass-dotnet/tests/whole_type_il_equivalence_oracle.rs` sets `IL_EQUIVALENCE_FLOOR = 66`. The denominator is not a pinned constant: the test counts the methods it found equivalent, mismatched, and missing across the graded `Sample` namespace and reports the floor against that run-time total, so the 66 is a count and not a ratio. The same file sets `IL_BRANCHING_FLOOR = 45`, requiring at least 45 of the equivalent methods to have compared a real branch or switch destination rather than straight-line code, which is what stops the count being satisfied by trivially linear bodies. `RECOMPILE_FLOOR = 6` in `crates/disrobe-pass-dotnet/tests/recompile_oracle.rs` is likewise a count of user methods against a run-time total.
 - **Go, function names: 99% of the symbols `go tool nm` reports, per binary.** `RECOVERY_FLOOR` is the ratio 99 over 100 in `crates/disrobe-pass-go/tests/go_crossformat_recovery.rs`, a 99% threshold rather than a count of 99 items, and the test refuses a binary yielding under 1,000 text symbols so the ratio cannot be met on a thin population. The same file holds `TYPE_EQ_RECOVERY_FLOOR` and `ITAB_RECOVERY_FLOOR` at a full 1.0, so `type:.eq` and `go:itab` recovery must be complete against that same `go tool nm` reference, not merely above a threshold.
-- **PyArmor: 72 of the 72-sample committed corpus.** `RECOVERY_FLOOR = 72` in `crates/disrobe-pass-pyarmor/tests/static_unpack_corpus.rs`, so this floor too is the whole corpus, and a second assertion requires the corpus itself to still hold 72 wrappers.
-- **BEAM: 18 equivalent, out of the modules the corpus directory holds.** `crates/disrobe-pass-beam/tests/erlc_recompile_equivalence.rs` sets `EQUIVALENCE_FLOOR = 18`. The denominator is a directory scan of `corpus/beam/recompile_oracle`, which holds 19 committed `.erl` files today, not a pinned constant; the test guards only that the scan finds at least 17, and it skips outright when `erlc` and `erl` are absent from `PATH`. So 18 of 19 as committed, and the denominator can move without tripping an assertion.
+- **PyArmor structural marshal coverage: 72 of 72 manifest-named v8/v9 default-trial wrappers.** `STRUCTURAL_CODE_OBJECT_FLOOR = 72` in `crates/disrobe-pass-pyarmor/tests/static_unpack_corpus.rs` binds the typed manifest roster to the discovered wrapper population, verifies each wrapper/runtime identity, statically decrypts every wrapper, computes the header-declared marshal start, and requires the parser to decode one complete root `CodeObject`. This is self-reported structural coverage, not source recovery, emitted `.pyc` identity, semantic or execution equivalence, or external validation.
+- **BEAM, committed `test/0` recompile-execution: 18 of 19 corpus entries under OTP 27.3.4.** `crates/disrobe-pass-beam/tests/erlc_recompile_equivalence.rs` names every entry in a fixed roster and rejects any addition, removal, or substitution before measuring. On Linux the cited test makes absent `erlc` or `erl` fatal, compiles each original, strips both `Dbgi` and `Docs`, recovers through the Core Erlang path, recompiles, checks export parity, and compares `test/0` exit status and stdout. It reads the raw numerator and denominator from `xtask/data/recovery.json` and requires the live measurement to equal both. The scope is the committed `test/0` observation in each entry, not every possible call to every export. A single mutation control inserts a raising recovered `test/0`; it must still compile with matching exports and must fail the real-`erl` runtime comparison.
 - **Lua, re-execution: every fixture the lane measures.** `crates/disrobe-pass-lua/tests/reexec_diff_oracle.rs` sets `REEXEC_FLOOR_NUM = 29`, which is the numerator of a ratio whose denominator is the 29-entry `CORPUS`, so the floor is 29 over 29, a full 1.0. The assertion compares that ratio against the fixtures the lane measured rather than against 29 directly, so what it requires is that every fixture it measured re-executes identically, on the 5.1 and the 5.4 lane alike.
-- **Python, whole module on a different corpus: 57.1% of 42 graded fixtures.** `WHOLE_MODULE_FLOOR_PCT = 57.1` against `GRADED_FIXTURE_COUNT = 42` in `crates/disrobe-pass-py-decompile/tests/roundtrip_metric.rs`, so the floor is 24 of 42 fixtures round-tripping whole. The denominator is pinned by equality rather than counted, and the test fails outright if a graded fixture has no recompiler available, because a missing interpreter would otherwise shrink the denominator and inflate the percentage. This corpus is the edge_cases monolith over CPython 3.8 through 3.14, a different population from the 200-module pinned stdlib behind the 54.5% whole-module figure; neither is a floor on the other and the two must not be conflated. The UPX content floors of 96.0% and 98.0% from section 4.2.4 belong to this class as well, with the availability caveat stated there.
+- **Python, whole module on a different corpus: 57.1% of 42 graded fixtures.** `WHOLE_MODULE_FLOOR_PCT = 57.1` against `GRADED_FIXTURE_COUNT = 42` in `crates/disrobe-pass-py-decompile/tests/roundtrip_metric.rs`, so the floor is 24 of 42 fixtures round-tripping whole. The denominator is pinned by equality rather than counted, and the test fails outright if a graded fixture has no recompiler available, because a missing interpreter would otherwise shrink the denominator and inflate the percentage. This corpus is the edge_cases monolith over CPython 3.8 through 3.14, a different population from the 200-module pinned stdlib behind the 61.0% whole-module figure; neither is a floor on the other and the two must not be conflated. The UPX `rg` and `git` content floors of 96% and 98% from section 4.2.4 belong to this class as well, with the availability caveat stated there; the committed nrv2b floor is also 96.0%, so those two must be named rather than quoted as a bare number.
 
 Each floor is a promise of the form "at least this much recovery is reproducible wherever the input and the toolchain the floor names are present." It is deliberately weaker than the best local number and deliberately stronger than zero, because the honest claim is a guaranteed lower bound, not a lucky maximum. That qualifier matters: several of the floors above need a runtime or a fixture that is not on every leg of the matrix, and 4.4.4 states which. The recompile-execute-diff oracles that do run, such as the leaf behavioral differential and the Eazfuscator re-injection, are exact rather than floored, because behavioral equivalence over a shared input battery either holds or does not; there is no honest partial credit for a program that computes the wrong answer.
 
 #### 4.4.4 What a clean checkout reproduces, and what each figure needs beyond one
 
-A floor is only as reproducible as its inputs and its toolchain. Every oracle here skips rather than weakens when a precondition is missing, and all but the one case named in 4.4.2 say so on the way out. That keeps a number from being faked, but it also means a bare `cargo test` on a bare machine measures less than CI does, and a reader who does not know which figures went unmeasured will read a green run as a full one. What each figure needs follows.
+A floor is only as reproducible as its inputs and its toolchain. When an oracle has an optional external precondition, it skips rather than weakens, and all but the one case named in 4.4.2 say so on the way out. That keeps a number from being faked, but it also means a bare `cargo test` on a bare machine measures less than CI does, and a reader who does not know which figures went unmeasured will read a green run as a full one. What each figure needs follows.
 
 Reproducible with a Rust toolchain alone, because the input and the reference answer are both committed:
 
 - The EazVM ordered-CIL grade, 57 of 57 (Section 3.3). Both `EazSample.eazvm.dll` and the `EazSample.clean.dll` answer key are committed; the grade is computed in process. Only the dynamic re-injection half needs a .NET runtime, and it says so when one is absent.
 - The KoiVM grade against its hand-specified ground truth, including the seed-0 `System.Random` and descriptor-table anchors.
 - The UPX `.text` and `.pdata` byte-identity assertions and the 96.0% nrv2b whole-image content floor (Section 4.2.4).
-- The Go floors. The reference is a committed capture of real `go tool nm` output alongside the committed binaries (`crates/disrobe-pass-go/tests/fixtures/`), so no Go toolchain is needed at test time; the reference was produced by the real tool, not simulated. An absent fixture prints a skip banner stating that the assertion did not run.
-- The PyArmor 72-of-72 floor, over the committed wrapper corpus.
+- The Go floors. The reference is a committed capture of real `go tool nm` output alongside the committed binaries (`crates/disrobe-pass-go/tests/fixtures/`), so no Go toolchain is needed at test time; the reference was produced by the real tool, not simulated. A missing or unreadable tracked fixture fails the gate.
 - The `disrobe-emit` precedence and Rust round-trip proptests, which need only `syn` and `prettyplease`.
+
+Also reproducible from a Git checkout with a Rust toolchain, but self-reported rather than independently graded:
+
+- The PyArmor 72-of-72 structural marshal check over manifest-named v8/v9 default-trial wrappers. It requires a Git checkout to bind the roster, verifies static decryption and complete header-anchored root-`CodeObject` decoding, and does not use an external reference.
 
 Needing one more thing, and skipping with a stated reason without it:
 
@@ -2388,7 +2388,7 @@ Needing one more thing, and skipping with a stated reason without it:
 - Python legacy: the 150-of-191 floor holds on structural token-match alone, so it runs anywhere. The higher 166-of-191 local figure needs the 1.0 through 3.7 interpreter set installed, which is why it is published as a local measurement and no gate asserts it.
 - Native leaf C and Rust differentials: a real C compiler, plus a host whose ABI matches for the host-native class and `clang` for the cross-compiled System V class (Section 4.4.2).
 - .NET IL-equivalence and re-injection: the .NET SDK, provisioned in CI on all three legs.
-- BEAM 18-module floor: `erlc` and `erl` on `PATH`, provisioned in CI on Linux only.
+- BEAM 18-of-19 `test/0` differential: `erlc` and `erl` from OTP 27.3.4 on `PATH`, provisioned and mandatory in CI on Linux only.
 - Lua, LuaJIT, luau, PHP, and Node re-execution differentials: those interpreters, provisioned in the single-platform `execution-differentials` job.
 - The MBA corpus: an external SMT solver. `DISROBE_REQUIRE_SOLVER` makes an absent one fatal so the differential cannot quietly fall back to a weaker check.
 
@@ -2396,7 +2396,7 @@ Needing an input that is not committed at all:
 
 - The UPX `rg` and `git` nrv2e floors, 96% and 98%. Their multi-megabyte inputs are not in the repository, so both tests skip on any checkout (Section 4.2.4).
 
-Two environment variables convert an absent input from a skip into a failure, which is how a local run is stopped from silently grading less than it claims: `DISROBE_REQUIRE_PACKER_FIXTURES` for the packer corpus, at `1` for the committed fixtures or `all` to demand every fixture including the uncommitted large ones, and `DISROBE_REQUIRE_SOLVER` for the solver. Where a figure in this paper depends on a precondition, the precondition is named beside it rather than assumed.
+Three environment variables convert an absent input from a skip into a failure, which is how a local run is stopped from silently grading less than it claims: `DISROBE_REQUIRE_PACKER_FIXTURES` for the packer corpus, at `1` for the committed fixtures or `all` to demand every fixture including the uncommitted large ones; `DISROBE_REQUIRE_SOLVER` for the solver; and `DISROBE_REQUIRE_ERLANG` for `erlc` and `erl`. Where a figure in this paper depends on a precondition, the precondition is named beside it rather than assumed.
 
 ### 4.5 Summary
 
@@ -2423,8 +2423,8 @@ body (Section 3.4).
 Whole-module Python recovery is far below the per-object figure. The representative
 per-code-object recompile-equivalence on the CPython 3.14 standard library is <!-- m:py_stdlib_full_pct -->95.09%<!-- /m -->, but the
 whole-module exact rate, where a module counts only if every one of its code objects is
-equivalent, is 54.5% of the <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules in the pinned corpus, a locally measured figure that no CI
-floor asserts and the one figure here with no numerator on any committed file; a module passes only
+equivalent, is 122 of the <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules in the pinned corpus, 61.0%, a count the same CI
+gate floors at 122 rather than printing; a module passes only
 when all of its typically
 dozens of code objects pass, so a small per-object miss rate compounds into a large
 per-module one (Section 1.5). The per-object number is the granular headline and the
@@ -2474,10 +2474,9 @@ therefore narrow and checkable: within the
 class each pass proves it handles, disrobe recovers source, IL, or bytes that an independent
 toolchain confirms, and outside that class it rejects the input rather than fabricating an
 answer. Every figure in this paper cites the committed source, test, or data file behind it, and
-Section 4.4.4 states, for each one, what a reader needs beyond a clone to reach the same result. Three
-are weaker than that standard: the two large UPX floors need an input the repository does not carry,
-and the 54.5% whole-module rate is a percentage with no committed count behind it. All three are
-labeled as such where they appear rather than folded in with the rest.
+Section 4.4.4 states, for each one, what a reader needs beyond a clone to reach the same result. Two
+are weaker than that standard: the two large UPX floors need an input the repository does not carry.
+Both are labeled as such where they appear rather than folded in with the rest.
 
 ## References
 

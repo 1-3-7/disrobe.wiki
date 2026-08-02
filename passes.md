@@ -10,11 +10,11 @@ Run `disrobe passes` for the live list. As of the current release:
 |---|---|
 | `pyarmor` | PyArmor v6 / v7 (dynamic-hook) + v8 / v9-pro static unpack. |
 | `pyinstaller` | PyInstaller 2.x-6.20+ extract + AES-CTR / CFB decrypt. |
-| `pyfreeze` | cx_Freeze / py2exe / shiv / pex / PyOxidizer / Briefcase detect + extract. |
+| `pyfreeze` | cx_Freeze / py2exe / shiv / pex / PyOxidizer (experimental, unvalidated) / Briefcase detect + extract. |
 | `nuitka` | `--onefile` payload extract (zstd) + symbol / constants scan. |
 | `py` | Deobfuscate (peel + cleanup) / disassemble / decompile / extract / SourceDefender decrypt. |
-| `js` | Deobfuscate (string-array + unminify + scope-aware rename) / unbundle <!-- m:js_bundlers -->11<!-- /m --> bundlers. |
-| `wasm` | Analyze / decompile (JSON / Rust / TypeScript / WAT / C) / reverse <!-- m:wasm_reversers -->4<!-- /m --> obfuscator families (plus wasm-name-obfuscator detect + classify). |
+| `js` | Deobfuscate (string-array + unminify + scope-aware rename) / unbundle, detecting <!-- m:js_bundlers -->11<!-- /m --> bundler families. |
+| `wasm` | Analyze / decompile (JSON / Rust / TypeScript / WAT / C) / catalog <!-- m:wasm_direct_helpers -->4<!-- /m --> direct-helper families; 3 transformations run through `wasm deob`, while Tigress-via-Emscripten and wasm-name-obfuscator detect + classify. |
 | `envelope` | `.dr` create / inspect / verify / diff / migrate-check. |
 | `query` | Query a Disasm- or Mir-rung `.dr` IR: functions / calls-to / xrefs-to / string-decoders / complexity-over / capability sites. |
 | `capabilities` | Match a binary against built-in capability rules with evidence addresses and MITRE ATT&CK / MBC tags. |
@@ -27,19 +27,19 @@ Run `disrobe passes` for the live list. As of the current release:
 | `strings` | Extract ASCII and UTF-16LE strings with optional XOR, base64, ROT, and stack-string decoding. |
 | `behavior` | Summarize static behavior across network, filesystem, process, registry, crypto, anti-analysis, and dynamic-code categories. |
 | `yara` | Parse YARA rules into a typed AST or generate a candidate rule from an artifact. |
-| `native` | In-tree decompile to C and Rust by default, with ghidra-headless as an opt-in backend / symbol dump / unpack / devirt / entropy / crypto signatures / disasm / callgraph / patch / sigmaker / diff. |
+| `native` | In-tree x86-64 decompile to C and Rust, and AArch64 decompile to pseudo-C, with ghidra-headless as an opt-in backend / symbol dump / unpack / devirt / entropy / crypto signatures / disasm / callgraph / patch / sigmaker / diff. |
 | `jvm` | Classfile / `.jar` / `.dex` / `.apk` decompile via CFR / Vineflower / Procyon / JADX. |
 | `apk` | AndroidManifest.xml decode + resource id-to-name map + signer-cert SHA-256. |
 | `dotnet` | .NET PE decompile via ILSpy / dnSpyEx / de4dot + protector detection. |
 | `hermes` | React Native Hermes bundle disasm + JS surface lift. |
-| `macho` | Mach-O / fat / `.ipa` dump + ObjC + Swift class-dump. |
+| `macho` | Mach-O / fat / `.ipa` dump + ObjC + Swift class-dump on raw thin and fat Mach-O. |
 | `lua` | Lua 5.1-5.4 / LuaJIT / Luau / GLua decompile + obfuscator peel. |
 | `php` | Encoder decode (phar / ionCube / SourceGuardian / ZendGuard) + eval-chain peel. |
 | `ruby` | MRI / YARV / mruby / JRuby / TruffleRuby / Ruby2Exe / Ocra analysis. |
 | `beam` | `.beam` IFF parse + Core Erlang lift + Code chunk disasm. |
 | `pickle` | Disasm + decompile + safety + symbolic trace + polyglot + ML model detect. |
 | `go` | pclntab + moduledata + garble report + embed.FS extraction. |
-| `swift` | Swift / ObjC class-dump + SwiftShield undo + Confidential XOR-decrypt. |
+| `swift` | Swift / ObjC class-dump + SwiftShield mapping parser + explicit-key XOR blob decode. |
 | `as3` | ActionScript 3 `.swf` DoABC tag disasm. |
 | `flutter` | Dart AOT / libapp.so dump + obfuscation_map parse. |
 | `catalog` | List the live obfuscator, packer, protector, freezer, and bundler registry by ecosystem and recovery tier. |

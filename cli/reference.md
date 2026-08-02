@@ -14,7 +14,7 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | `disrobe pyarmor unpack <py>` | Unpack PyArmor v6-v9-pro. `--allow-dynamic` permits the dynamic-hook fallback (trusted/sandboxed samples only). `--dynamic-timeout <SECS>`. `--mode auto\|standard\|super`. `--target <PYVER>`. `--allow-bcc`. `--strict`. `--no-cextract` / `--cextract-only`. `--all-emits` writes stubs for all 12 emit kinds. `--cache <DIR>`. |
 | `disrobe pyinstaller extract <exe>` | Extract a PyInstaller build (2.x-6.20+, AES decrypt). |
 | `disrobe pyinstaller detect <exe>` | Report cookie / Python version / TOC offsets without extracting. |
-| `disrobe pyfreeze extract <exe>` | Extract cx_Freeze / py2exe / shiv / pex / PyOxidizer / Briefcase. |
+| `disrobe pyfreeze extract <exe>` | Extract cx_Freeze / py2exe / shiv / pex / PyOxidizer (experimental, unvalidated) / Briefcase. |
 | `disrobe pyfreeze detect <exe>` | Identify the freezer without extracting. |
 | `disrobe nuitka detect\|extract\|symbols\|decompile\|const <input>` | Nuitka flavor detect, `--onefile` extract, symbol scan, constants decompile, single `.const` decode. |
 
@@ -49,7 +49,7 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 
 | Command | Purpose |
 |---|---|
-| `disrobe native decompile <bin>` | In-tree x86-64 and AArch64 -> C/Rust decompile with whole-program call resolution, default (`--backend native --format c\|rust`), graded vs real gcc/clang/rustc. Emits a `types.json` sidecar with recovered per-slot integer width and signedness. On the AArch64 path a symbolic devirtualizer folds proven-dead conditional arms before structuring (on by default; `--no-devirt` disables it). `--backend ghidra` drives ghidra-headless instead: `--emit source,disasm,ast,cfg,ir,manifest,sourcemap,symbols,strings,imports,signatures,report`. |
+| `disrobe native decompile <bin>` | In-tree x86-64 -> C/Rust and AArch64 -> pseudo-C decompile, default (`--backend native --format c\|rust`). AArch64 whole-program call resolution is limited to linked ELF inputs; relocatable AArch64 objects fail before output. `--format rust` and the `types.json` sidecar are x86-64 only. C output is graded against real gcc/clang and x86-64 Rust output against rustc. On the AArch64 path a symbolic devirtualizer folds proven-dead conditional arms before structuring (on by default; `--no-devirt` disables it). `--backend ghidra` drives ghidra-headless instead: `--emit source,disasm,ast,cfg,ir,manifest,sourcemap,symbols,strings,imports,signatures,report`. |
 | `disrobe native symbols <bin>` | Dump symbols, sections, segments, imports, and debug info. |
 | `disrobe native identify <bin>` | Fingerprint compiler / packer / protector / installer, each routed to its pass. |
 | `disrobe native unpack [bin]` | Detect + unpack the <!-- m:native_tier_implemented -->12<!-- /m --> Implemented-tier families (<!-- packer-roster:implemented -->Donut, sRDI, UPX, ASPack, Petite, MPRESS, FSG, PECompact, Yoda's Crypter, NSPack, MEW, kkrunchy<!-- /packer-roster -->) via in-house decoders + x86 stub emulator. Input is optional; `--list` shows all supported packers (the full detect catalog is <!-- m:native_catalog_entries -->27<!-- /m --> packers and protectors; Yoda's Protector needs the original image for a diff-based carve, and the commercial protector tier is reported without static recovery). |
@@ -80,8 +80,8 @@ The authoritative source is always `disrobe <command> --help`. This page is a co
 | `disrobe ruby decompile\|detect <input>` | Ruby artifact analysis / flavor detection. |
 | `disrobe beam parse\|lift\|disasm <beam>` | BEAM chunk parse / Core Erlang lift / Code disasm. |
 | `disrobe pickle disasm\|decompile\|safety\|trace\|polyglot\|ml-detect <input>` | Pickle static analysis suite. |
-| `disrobe swift classdump\|shield-undo\|confidential-decrypt <input>` | Swift/ObjC class-dump, SwiftShield rename-undo, Confidential XOR-decrypt. |
-| `disrobe macho dump\|classdump\|fat <input>` | Mach-O / fat / `.ipa` inspection. |
+| `disrobe swift classdump\|shield-undo\|xor-decrypt <input>` | Swift/ObjC class-dump, SwiftShield mapping parser, explicit-key XOR blob decode. |
+| `disrobe macho dump\|classdump\|fat <input>` | Mach-O dump including `.ipa`; raw thin/fat Mach-O class-dump and slice inspection. |
 | `disrobe as3 disasm\|tags <swf>` | AS3 DoABC disasm / SWF tag list. |
 | `disrobe hermes decompile\|disasm\|info <bundle>` | Hermes JS-surface lift / disasm / header. |
 | `disrobe flutter dump\|decompile\|kernel\|disasm\|map <input>` | Flutter Dart AOT + kernel inspection. |

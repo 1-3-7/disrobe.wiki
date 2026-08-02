@@ -12,7 +12,7 @@ Python is `disrobe`'s most contested and most developed ecosystem. It ships an *
 | Decompilation | In-house engine across CPython 1.0-3.15 with per-version opcode dispatch; <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-code-object recompile-equivalence on the full CPython 3.14 stdlib (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m -->), <!-- m:py_stdlib_pinned_pct -->96.6%<!-- /m --> on the pinned 200-module corpus (<!-- m:py_stdlib_pinned_count -->6072 of 6286<!-- /m -->, above the 96.60% floor a committed CI gate enforces), and the legacy 1.0-3.7 band asserts a CI floor of <!-- m:py_legacy_count -->150 of 191<!-- /m --> proven-correct (<!-- m:py_legacy_local_count -->166 of 191<!-- /m --> measured locally with the period interpreter zoo: 67 by recompile-equivalence, 99 by structural token-match) |
 | Modern constructs | `match`, walrus, f-strings and PEP 750 t-strings, exception groups, PEP 695/696/709 |
 | Control flow | try/except/else and try/finally structured from the exception-table forest, with-statement folding, multi-exit `while True` and `while COND` loops, conditional (ternary) expressions, and chained comparisons in conditions, each recompile-checked |
-| Freezers | PyInstaller 2.x-6.20+, Nuitka, cx_Freeze, py2exe, PyOxidizer, shiv, pex, Briefcase, SourceDefender |
+| Freezers | PyInstaller 2.x-6.20+, Nuitka, cx_Freeze, py2exe, shiv, pex, PyOxidizer (experimental, unvalidated), Briefcase, SourceDefender |
 | Protectors | PyArmor v6-v9-pro and <!-- m:py_source_obfuscators -->20<!-- /m --> source obfuscators with an AST-evaluator backend |
 
 ## Commands
@@ -37,7 +37,7 @@ disrobe py deob obfuscated.py --out clean.py --cleanup
 ```sh
 disrobe pyinstaller extract onefile.exe --out out/       # PyInstaller 2.x .. 6.20+, AES-CTR/CFB decrypt
 disrobe pyinstaller detect onefile.exe                   # cookie, Python version, TOC offsets, no extract
-disrobe pyfreeze extract app.exe --out out/              # cx_Freeze / py2exe / shiv / pex / PyOxidizer / Briefcase
+disrobe pyfreeze extract app.exe --out out/              # cx_Freeze / py2exe / shiv / pex / PyOxidizer (experimental, unvalidated) / Briefcase
 disrobe nuitka detect app.exe                            # flavor + Python version
 disrobe nuitka extract app.exe --out out/                # --onefile payload (zstd)
 disrobe nuitka symbols app.exe                           # impl_* + module-init scan on --standalone builds
@@ -51,7 +51,7 @@ disrobe pyarmor unpack protected.py --out out/
 disrobe pyarmor unpack protected.py --out out/ --allow-dynamic --dynamic-timeout 60
 ```
 
-`unpack` unpacks a PyArmor wrapper back to its original `.pyc`. v8 and v9-pro are handled by a pure-static path (no code execution). v6/v7 can optionally use a dynamic-hook fallback that runs the obfuscated wrapper in a watched subprocess to capture marshal streams; this is opt-in and unsafe on untrusted input.
+`unpack` extracts a decrypted payload and can reconstruct a `.pyc`; reconstructed output is not claimed byte-identical to an original `.pyc`. The published 72/72 result is narrower: it covers manifest-named v8/v9 default-trial wrappers and requires one complete header-anchored root `CodeObject`, not source recovery, emitted `.pyc` identity, semantic or execution equivalence, or external agreement. v6/v7 can optionally use a dynamic-hook fallback that runs the obfuscated wrapper in a watched subprocess to capture marshal streams; this is opt-in and unsafe on untrusted input.
 
 > The `--allow-dynamic` path executes the sample. Only enable it on trusted samples or inside an isolated sandbox. See [Forensics and malware-safety posture](forensics-safety).
 
@@ -75,7 +75,7 @@ disrobe auto suspect.exe --out recovered/    # PyInstaller -> PyArmor -> .pyc de
 
 ### Measured equivalence
 
-The per-code-object figure is measured against an independent oracle, not the tool's own output: each recovered module is recompiled on CPython 3.14.5 and its code objects are diffed against the originals. The full stdlib measurement is **<!-- m:py_stdlib_full_pct -->95.09%<!-- /m -->** (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m --> code objects across <!-- m:py_stdlib_full_modules -->574<!-- /m --> modules). On the pinned 200-module corpus (6286 code objects) the rate is **<!-- m:py_stdlib_pinned_pct -->96.6%<!-- /m -->** (<!-- m:py_stdlib_pinned_count -->6072 of 6286<!-- /m -->), above a 96.60% floor a committed CI gate enforces (`arbitrary_recompile_gate.rs`). uncompyle6 stops near 3.8 and decompyle3 near 3.9; the ML-based decompilers self-flag benchmark contamination, and there is no model here to contaminate.
+The per-code-object figure is measured against an independent oracle, not the tool's own output: each recovered module is recompiled on CPython 3.14.5 and its code objects are diffed against the originals. The full stdlib measurement is **<!-- m:py_stdlib_full_pct -->95.09%<!-- /m -->** (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m --> code objects across <!-- m:py_stdlib_full_modules -->574<!-- /m --> modules), and the gate that walks that whole population, `full_stdlib_recompile_gate.rs`, is marked `#[ignore]`: no workflow runs it, so this figure comes from a local run and CI re-derives only a 115-module slice of it, which carries its own floors. On the pinned 200-module corpus (6286 code objects) the rate is **<!-- m:py_stdlib_pinned_pct -->96.6%<!-- /m -->** (<!-- m:py_stdlib_pinned_count -->6072 of 6286<!-- /m -->), above a 96.60% floor a committed CI gate enforces (`arbitrary_recompile_gate.rs`). uncompyle6 stops near 3.8 and decompyle3 near 3.9; the ML-based decompilers self-flag benchmark contamination, and there is no model here to contaminate.
 
 ### Cython compiled extensions
 
@@ -87,4 +87,4 @@ Recovery is graded against real compiled Cython fixtures (unstripped, stripped, 
 
 - A Cython module's Python source is gone once compiled. Only the import surface described above is recoverable, not the `.pyx` bodies.
 - The legacy 1.0-3.7 band asserts a lower floor in CI than the count measured locally, because the period interpreter zoo the local run uses is not present in CI. Of that local count, 67 are proven by recompile-equivalence and 99 by structural token-match.
-- PyArmor v6/v7 may need the opt-in dynamic-hook fallback, which executes the sample. v8 and v9-pro recover on a pure-static path.
+- PyArmor v6/v7 may need the opt-in dynamic-hook fallback, which executes the sample. The manifest-named v8/v9 default-trial result is a pure-static structural decoding check only; it does not establish recovery for other variants.

@@ -813,9 +813,11 @@ payload_size: int | None = detection.payload_size
 
 ### `pyarmor_unpack`
 
-Statically unpacks a PyArmor wrapper image. <!-- m:pyarmor_samples -->72<!-- /m --> of 72 PyArmor samples (v6-v9)
-recover. The bindings expose only the static path; there is no
-`--allow-dynamic` equivalent.
+Statically unpacks a PyArmor wrapper image. On the <!-- m:pyarmor_frac -->72 / 72<!-- /m --> manifest-named
+v8/v9 default-trial wrappers, the static path decrypts each body and decodes one complete root `CodeObject`
+from its header-anchored marshal stream. This structural check does not compare source, emitted `.pyc` bytes,
+semantic or execution behavior, or external-tool output. The bindings expose only the static path; there is
+no `--allow-dynamic` equivalent.
 
 ```python
 import disrobe
@@ -979,7 +981,7 @@ swift_slice_count: int = swift.slice_count
 ## JVM and Android
 
 131 of 131 JVM methods recompile error-free under javac (CI floor 131 of 131,
-JDK 25). <!-- m:dalvik_verifier_pct -->100%<!-- /m --> of presentable committed DEX classes pass `-Xverify:all`, with 53 of the 155 classes link-skipped and never presented.
+JDK 25). <!-- m:dalvik_verifier_pct -->100%<!-- /m --> of verifier-presented committed DEX classes pass `-Xverify:all`, with <!-- m:dalvik_link_skipped_count -->37 of 155<!-- /m --> classes link-skipped and never reaching the verifier.
 
 ```python
 import disrobe
