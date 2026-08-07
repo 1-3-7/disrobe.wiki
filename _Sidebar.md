@@ -51,6 +51,7 @@
 - [Analysis-depth commands](cli/analysis-depth)
 - [Diff and guard tooling](cli/diff-guard)
 - [The daemon: HTTP, gRPC, LSP, MCP](cli/serve)
+- [Signed WebAssembly plugins](cli/plugin)
 - [Use it as a library](library)
 - [Python bindings](python-bindings)
 - [The browser playground](playground)
