@@ -23,6 +23,7 @@
 **Language and format guides**
 - [Python](languages/python)
 - [JavaScript / TypeScript](languages/javascript)
+- [Webview desktop frontends](languages/webview)
 - [WebAssembly](languages/wasm)
 - [JVM and Android](languages/jvm-android)
 - [.NET / CIL](languages/dotnet)
