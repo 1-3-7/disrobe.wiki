@@ -26,7 +26,7 @@
 - [WebAssembly](languages/wasm)
 - [JVM and Android](languages/jvm-android)
 - [.NET / CIL](languages/dotnet)
-- [Native (PE / ELF / Mach-O)](languages/native)
+- [Native (PE / ELF / Mach-O / NE)](languages/native)
   - [Native decompile](languages/native-decompile)
   - [Native unpacking and devirtualization](languages/native-unpack)
 - [Go](languages/go)
