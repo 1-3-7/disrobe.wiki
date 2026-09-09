@@ -1,12 +1,19 @@
-# Deterministic static recovery with `disrobe`
+# disrobe: static software recovery
 
-![disrobe](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/social-card.svg)
+![disrobe](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/social-card.png)
 
-> Decompile, deobfuscate, and unpack compiled software through one evidence-tracked command line.
+Decompile, deobfuscate, and unpack compiled software from one command line.
 
 `disrobe` is a Rust command-line suite for static software recovery. It handles source obfuscation, bytecode, frozen applications, managed assemblies, native binaries, packers, archives, firmware, and compiled webview frontends. The default path never executes the sample. One opt-in PyArmor v6/v7 fallback does execute it and requires `--allow-dynamic`; use that path only inside an isolated sandbox.
 
-[![disrobe demo](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/demo/disrobe-demo.svg)](https://github.com/1-3-7/disrobe/blob/main/docs/demo/disrobe.cast)
+<video controls playsinline preload="metadata" poster="https://1-3-7.github.io/disrobe/latest/assets/walkthrough/poster.png" aria-label="Disrobe recovery walkthrough" class="walkthrough-video">
+  <source src="https://1-3-7.github.io/disrobe/latest/assets/walkthrough/walkthrough.mp4" type="video/mp4">
+  <track kind="captions" src="https://1-3-7.github.io/disrobe/latest/assets/walkthrough/captions.vtt" srclang="en" label="English" default>
+  <track kind="chapters" src="https://1-3-7.github.io/disrobe/latest/assets/walkthrough/chapters.vtt" srclang="en" label="Chapters">
+  <a href="https://1-3-7.github.io/disrobe/latest/assets/walkthrough/walkthrough.mp4">Watch the Disrobe walkthrough</a>
+</video>
+
+[Watch or download the full video](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/walkthrough.mp4) · [Read the transcript](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/transcript.txt). Six CLI commands show native unpacking, indicator extraction, automatic recovery, Lua decompilation, and recovered WebAssembly instructions in 36 seconds.
 
 > **Try it in your browser: [the `disrobe` playground](https://1-3-7.github.io/disrobe/playground/).** Decompile a `.pyc`, scan a pickle for malicious reduce callables, and summarize a `.wasm` module, all client-side, with the core passes compiled to WebAssembly. Nothing is uploaded.
 
@@ -15,10 +22,10 @@ The live catalog spans <!-- m:catalog_ecosystems -->15<!-- /m --> ecosystems: Py
 ## Guarantees and boundaries
 
 - No model runs in the recovery path. Metadata bundles are deterministic structured data for downstream tools.
-- Output ordering and serialization are deterministic. A committed gate hashes three real fixture recoveries across Linux, macOS, Windows, and the batch runner at one and four workers. This evidence does not claim that three fixtures prove every possible input.
+- Output ordering and serialization are checked by hashing three fixture recoveries across Linux, macOS, Windows, and batch runs with one and four workers.
 - The main CLI ships as one Rust binary. In-house paths launch no external program. Commands with optional backends can invoke installed tools when you select a backend or use that command's `--backend auto` policy.
 - The shared artifact layer can store recovered state in a content-addressed `.dr` envelope with an rkyv payload, postcard sidecar, and BLAKE3 root. Chain runs record topology and per-stage provenance separately.
-- Python recovery is measured at <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-code-object equivalence on the full CPython 3.14 stdlib (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m -->), plus <!-- m:py_stdlib_pinned_pct -->96.53%<!-- /m --> on the pinned 200-module corpus (<!-- m:py_stdlib_pinned_count -->6068 of 6286<!-- /m -->). These figures describe their stated populations, not every Python program.
+- Python's normalized opcode-structure agreement is <!-- m:py_stdlib_full_pct -->95.18%<!-- /m --> on a fixed 574-module CPython 3.14 core population (<!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m --> code objects), excluding `idlelib` and `turtledemo`. Its pinned 200-module subset reaches <!-- m:py_stdlib_pinned_pct -->96.67%<!-- /m --> (<!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m -->). See the [comparison rules](languages/python#measured-opcode-structure).
 
 ## Who this is for
 
@@ -29,7 +36,7 @@ The live catalog spans <!-- m:catalog_ecosystems -->15<!-- /m --> ecosystems: Py
 
 ## Choose the reachable surface
 
-`disrobe auto` can run only the pass IDs registered in that build. `disrobe passes` prints those IDs, their ecosystem, and their support tier. Direct commands expose additional operations that are not auto-chain passes, including recon, taint analysis, optional external decompilers, and `disrobe webview` for Electron, Tauri, and Wails frontend recovery. Use `disrobe --help` for direct commands and `disrobe catalog [ecosystem]` for recognized families.
+`disrobe passes` lists the automatic recovery routes included in the current build, with their ecosystems and support tiers. Direct commands also provide recon, taint analysis and optional external decompilers. Electron and Tauri frontends use `webview.carve`; Wails can use Go's embedded-filesystem route. Use `disrobe --help` for commands and `disrobe catalog [ecosystem]` for recognized families.
 
 In-house recovery remains available without optional toolchains. JVM, Android, .NET, and native commands can also use installed tools such as CFR, Vineflower, jadx, ILSpy, de4dot, or Ghidra where their command-specific backend policy allows it. `disrobe doctor` reports what is installed; it does not make an unavailable backend part of an in-house result.
 
@@ -37,34 +44,32 @@ In-house recovery remains available without optional toolchains. JVM, Android, .
 
 Every figure below comes from a committed test gate or a local measurement harness. `strong` figures are graded against an independent oracle; `coverage-self-reported` figures state the inspected population and count disrobe's own output. The full per-value sourcing lives in [`xtask/data/recovery.json`](https://github.com/1-3-7/disrobe/blob/main/xtask/data/recovery.json).
 
-![Measured recovery by ecosystem](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/recovery.svg)
+[![Measured recovery by ecosystem](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/recovery.png)](./assets/recovery.png)
 
-Colour and tag together state how each bar was checked. A lighter bar means a stronger reference
-could have rejected the number, a filled mark means a committed gate reproduces it on every run, and
-a hollow mark means the input stays outside the tree.
+[Open the full-size recovery chart](./assets/recovery.png).
+
+Colour identifies the comparison method. A filled mark denotes a CI gate on its documented
+triggers; a hollow mark denotes a local measurement. Each descriptor lists its inputs and prerequisites.
 
 | Ecosystem | Measured | Oracle |
 |---|---|---|
-| Python bytecode | <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-code-object equivalence on the full CPython 3.14 stdlib (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m -->); <!-- m:py_stdlib_pinned_pct -->96.53%<!-- /m --> on the pinned 200-module corpus (<!-- m:py_stdlib_pinned_count -->6068 of 6286<!-- /m -->). Whole-module exact, where a module counts only if all of its code objects pass: 123 of <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules on the pinned corpus | recompile on CPython 3.14.5, opcode diff |
-| CPython legacy 1.0-3.7 | <!-- m:py_legacy_count -->150 of 191<!-- /m --> proven-correct (CI floor); <!-- m:py_legacy_local_count -->166 of 191<!-- /m --> measured locally | recompile-equivalence or structural token-match |
+| Python bytecode | Normalized opcode-structure agreement: <!-- m:py_stdlib_full_pct -->95.18%<!-- /m --> across the fixed 574-module core population (<!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m -->); <!-- m:py_stdlib_pinned_pct -->96.67%<!-- /m --> on the pinned corpus (<!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m -->). Whole-module agreement, where every compared code object matches: 124 of <!-- m:py_stdlib_pinned_modules -->200<!-- /m --> modules | CPython 3.14.5 compilation and normalized opcode comparison; jump targets and most operands are excluded |
+| CPython legacy 1.0-3.7 | <!-- m:py_legacy_count -->150 of 191<!-- /m --> regression threshold | Recompiled bytecode or structural token comparison |
 | WebAssembly | 1034 of 1034 opcodes lowered across the 38 parseable modules (133 of 133 functions), counted against an inventory `wasm-tools` produced rather than one disrobe produced; 57 of 57 execution-eligible functions equivalent | external opcode inventory for coverage, wasmtime differential for execution |
 | JVM classfile | <!-- m:jvm_per_method_count -->131 of 131<!-- /m --> methods recompile error-free | real `javac` |
 | Android (Dalvik) | <!-- m:dalvik_verifier_pct -->100%<!-- /m --> of the verifier-presented classes in the committed dex corpus pass the JVM verifier (<!-- m:dalvik_verifier_count -->118 of 118<!-- /m -->). A further <!-- m:dalvik_link_skipped_count -->37 of 155<!-- /m --> classes are link-skipped and never reach the verifier, because they reference supertypes the harness does not bundle, so those are ungraded rather than passing | `-Xverify:all` over assembled jar |
-| Ruby YARV | greeter <!-- m:ruby_greeter_pct -->100%<!-- /m -->, megafile <!-- m:ruby_megafile_pct -->98.67%<!-- /m --> opcode-multiset equivalence | recompile on MRI |
+| Ruby YARV | greeter <!-- m:ruby_greeter_pct -->100%<!-- /m -->, megafile <!-- m:ruby_megafile_pct -->98.67%<!-- /m --> original opcode-name multiset recall | recompile on MRI; ordering, operands and additional opcodes are excluded from this score |
 | PyArmor | <!-- m:pyarmor_frac -->72 / 72<!-- /m --> manifest-named v8/v9 default-trial wrappers decrypt and decode one complete header-anchored root `CodeObject` | self-reported structural check; no source, emitted `.pyc`, semantic, execution, or external comparison |
 | Containers | <!-- m:containers_formats -->103<!-- /m --> formats detected, including a bounded raw-volume-key LUKS1 route; <!-- roster-breadth:containers-exercised -->42<!-- /roster-breadth --> generic routes are driven to member bytes by a committed input | extraction over the committed corpus, pinned per format; tracked LUKS1 plaintext comparison |
 
-The numbers that are not perfect are labeled `SEMANTIC`, `PARTIAL`, or `SKELETON`. Native-virtualized code, runtime-only keys, and RSA-wrapped capsule keys remain detect-only when the required information is absent from the input.
+Recovery reports include support tiers and per-stage outcomes. Native-virtualized code, runtime-only keys, and RSA-wrapped capsule keys remain detect-only when the required information is absent from the input.
 
-## Refusal is a result
+## Recovery limits
 
-`disrobe` refuses to emit a recovery it cannot justify from the input. A refusal names its reason and is a normal, expected outcome, not a failure of the run.
-
-The rule behind it: a wrong recovery costs more than no recovery. A reader who receives output assumes it describes the input, so output that merely looks plausible is worse than a refusal that says what was missing. Two consequences follow, and both are deliberate.
-
-Evidence that is only probable does not become a result. Where several readings of the same bytes are equally consistent with the input, `disrobe` reports the ambiguity instead of choosing the likeliest one. A native function compiled to a single return instruction, for example, cannot be distinguished from several different source signatures on its own bytes, so it is refused unless a caller in the same object proves which one applies.
-
-A refusal is scoped to the evidence, not to the problem. "Not recoverable from this input" is a claim about the bytes supplied; a wider input set can reopen it. A key that exists solely at run time is reported as a static-recovery limit.
+An unsupported instruction, ambiguous signature, or unavailable runtime key can stop a recovery
+stage. Its report names the reason and retains the recovered structure available up to that point.
+Supplying additional artifacts, such as a matching runtime or name map, can make another recovery
+path available. See [reading a result](reading-a-result) for outcomes and error codes.
 
 ## Where to start
 

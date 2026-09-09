@@ -1,6 +1,6 @@
 # Anti-analysis defeat
 
-`disrobe` is a static, deterministic analyzer that never runs the sample on the default path. It recognizes the standard anti-static-analysis arsenal and recovers what is statically recoverable, stating a wall where the data is genuinely absent rather than fabricating past it.
+`disrobe` analyzes samples statically by default. It recognizes obfuscation and anti-analysis patterns, recovers the available code and data, and reports missing runtime keys or unsupported transformations.
 
 ## Signature defeat
 
@@ -30,11 +30,11 @@ Malware often ships with a broken, expired, self-signed, or mismatched Authentic
 | JS string-array rotation | The rotated string array is rebuilt and call sites inlined. |
 | Python `exec`/`eval`/`compile` payloads | Unwrapped through base64/85/16/32 and zlib/lzma decode chains. |
 
-Runtime-keyed schemes (a key from a system property, the environment, the clock, a secure random, or a live cross-class table) are flagged as walls, not guessed.
+Recovery stops when a required key exists only in a system property, environment variable, clock value, random source, or runtime table.
 
 ## Control-flow obfuscation
 
-- **BlackObfuscator DEX flattening** is deflattened: the `String.hashCode()`-keyed dispatcher is recognized, each block's `const-string` name is matched to its switch case, and the original linear block order is recovered and annotated in the output.
+- **BlackObfuscator DEX flattening** is recognized: the `String.hashCode()`-keyed dispatcher and its `const-string` block names are used to annotate the recovered block order. The flattened method body remains in the emitted source.
 - **OLLVM-style control-flow flattening** is deflattened on native, and the result is reported as a cover rather than as an equivalence. `disrobe` enumerates every state the dispatcher can select out of the sample's own compare tree or jump table, resolves the state transition out of each case region by value-set analysis over the state variable, and reports which states the recovered program reaches. A state it cannot reach stays in the denominator and carries a named reason. The `deobf.json` sidecar publishes the whole cover: the state list, the recovered state-to-state edge set, the case regions with their block spans, and one reason per uncovered state. Its `fully_recovered` flag is true only when all three of these hold: every dispatcher state is reached, no reached state has an unresolved transition, and the recovered edge set passes its consistency check. It is not a claim that the recovered program and the flattened one agree on every input. **Bogus control flow and instruction substitution** are reversed on the same path.
 - **Proven-dead conditional arms** are folded on the AArch64 `native decompile` path by a symbolic devirtualizer that runs before structuring (on by default, disabled with `--no-devirt`). The fold is transactional: on any proof miss or budget exhaustion it reverts to the original function, so it only ever replaces a construct with a proven-equivalent one and never invents an edge.
 - **Obfuscator-planted out-of-range exception entries** that poison the JVM control-flow graph are dropped before structuring.
@@ -54,7 +54,7 @@ Every SMT verdict the simplifier and the devirtualizer depend on is independentl
 |---|---|
 | **Lua (IronBrew2 2.7.0)** | Devirtualized in standard and MAX mode, graded by a real-`lua` execution differential. |
 | **Native generic VM** | `disrobe native devirt` locates the interpreter, fingerprints each handler's micro-op behaviorally through the in-tree x86 emulator, and lifts to a re-executable IR plus pseudo-code, validated end-to-end on a self-authored Tigress-shape VM (the recovered IR re-executes byte-identically from machine code alone). |
-| **VMProtect / Themida / Enigma front-ends** | Extended from published RE write-ups, not a running commercial sample. A per-machine-keyed handler stream is the residual wall. |
+| **VMProtect / Themida / Enigma front-ends** | Detection and structural analysis based on published format research. Recovery of a machine-keyed handler stream requires its key. |
 
 ## Overlay inflation
 
@@ -62,11 +62,11 @@ The PE overlay carve computes the true end of the executable image and isolates 
 
 ## Symbol stripping
 
-ProGuard/R8 names are restored from `mapping.txt` (overload-correct), Go type and stdlib names are recovered from `pclntab`/`moduledata` on stripped binaries, Rust/C++/Swift/Itanium symbols are demangled, and structure is recovered from DWARF. garble name-hashing (HMAC-SHA256 over an absent build seed) is a wall, but structure, types, and control flow recover regardless.
+ProGuard/R8 mappings are replayed into `name-restoration.json` with overload matching; the emitted Java names are unchanged. Go type and stdlib names are recovered from surviving `pclntab`/`moduledata` on stripped binaries, Rust/C++/Swift/Itanium symbols are demangled, and structure is recovered from DWARF. garble's hashed user names remain unresolved without the required naming information; the report retains the structure and metadata that can be recovered.
 
 ## What grades each capability
 
-An oracle that can reject a wrong answer (a compiler, a runtime, a verifier, exhaustive enumeration, or concrete re-execution) grades most rows below. The anti-disasm, noreturn, and path-sensitive rows state an in-tree gate instead. Partial and Detect-only rows state their residual.
+The table links each capability to its compiler, runtime, verifier, or repository test. Partial and Detect-only rows identify the remaining recovery limits.
 
 | Capability | What it does | Grading oracle |
 |---|---|---|
@@ -84,7 +84,7 @@ An oracle that can reject a wrong answer (a compiler, a runtime, a verifier, exh
 | Anti-disasm tolerance | Resolves jump-into-the-middle desync, overlapping instructions, and junk bytes; the JVM/Dalvik/CIL decoders tolerate broken `StackMapTable` and fake exception ranges | in-tree, exercised on real obfuscator output and malformed-bytecode fixtures |
 | noreturn propagation | Propagates non-returning calls so the disassembler stops decoding junk past a terminal call | `disrobe-pass-native` flow analysis on the disassembled call graph |
 | Generic VM devirt | Locates the interpreter, behaviorally fingerprints each handler through the x86 emulator, and lifts to re-executable IR plus pseudo-code | `crates/disrobe-pass-native/tests/vm_devirt_oracle.rs` (clang-compiled synthetic VM, recovered IR re-executes byte-identically from machine code alone); Lua IronBrew2 2.7.0 graded by a real-`lua` execution differential |
-| Source-to-sink taint tracking | Tracks a value from a configured source call through register and stack propagation to a configured sink call over the normalized IR, following a call into its callee's own def-use rather than stopping at the call boundary | `crates/disrobe-taint/tests/graded_corpus.rs` against the NIST SARD Juliet Test Suite v1.3's own `manifest.xml` and per-file `Flow Variant` header (never a value authored in this repository): 93 of 190 labeled CWE-78 command-injection flows recalled (48.9%) at gcc 16.1.0 -O2, 0 false positives across every populated flow category. Recall drops to 12 of 190 (6.3%) at -O0 on the same corpus and compiler, and inter-procedural flow at depth greater than one stays at 0 of 15 true positives at both levels, a measured ceiling. Only the native lift path is graded; wasm, JVM, Dalvik and CIL inputs reach the same engine but have no graded corpus yet |
+| Source-to-sink taint tracking | Tracks values from configured source calls to sink calls through register, stack, and inter-procedural propagation over the normalized IR | On NIST SARD Juliet v1.3, the native path detects 93 of 190 labeled CWE-78 flows (48.9%) with gcc 16.2.0 `-O2`, and 12 of 190 (6.3%) with `-O0`. Both runs produce zero false positives. Detection across more than one call remains 0 of 15 at either optimization level. The grader uses Juliet's `manifest.xml` and `Flow Variant` headers. Wasm, JVM, Dalvik and CIL inputs reach the same engine; these figures cover native input only |
 
 ## Warning the analyst before anything runs
 
@@ -92,6 +92,6 @@ An oracle that can reject a wrong answer (a compiler, a runtime, a verifier, exh
 
 ## Runtime-keyed protection
 
-With a matching `pyarmor_runtime`, the static path is used where supported. Its published 72-of-72 structural result is limited to manifest-named v8/v9 default-trial wrappers that decode to complete header-anchored root `CodeObject` values. It does not establish source recovery, original `.pyc` identity, execution, or semantic equivalence. v6/v7 may need the opt-in, sandboxed dynamic-capture path rather than emitting fabricated plaintext. ionCube, SourceGuardian, Zend Guard, ILProtector, and MaxToCode derive their key in a native loader or live process absent from the artifact, so they are walled and reported absent.
+With a matching `pyarmor_runtime`, the static path supports the variants listed in the Python guide. The 72-of-72 structural result covers the manifest's v8/v9 default-trial wrappers: each decodes to a complete header-anchored root `CodeObject`. That measurement does not grade source recovery, original `.pyc` identity, or semantic equivalence. Some v6/v7 variants require the opt-in, sandboxed dynamic-capture path. For ionCube, SourceGuardian, Zend Guard, ILProtector, and MaxToCode, a required key may reside in a native loader or live process outside the artifact. Disrobe reports the missing key and leaves that content unrecovered.
 
 See the [forensics and malware-safety posture](forensics-safety) for how the default static path stays safe on untrusted input.

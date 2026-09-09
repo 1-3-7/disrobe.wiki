@@ -60,9 +60,9 @@ beam disasm: OK
 
 When a `Dbgi` chunk is present the original forms are recovered directly and labeled `AbstractCode` (Erlang) or `ElixirDbgiForm` (Elixir). Each lift records where its source came from in `recovered_from`, so a caller can tell a recovered original from a lift.
 
-For stripped BEAM, <!-- m:beam_recompile_frac -->18 / 19<!-- /m --> committed corpus entries recover to Core Erlang source that recompiles under Erlang/OTP 27.3.4, preserves the original export set, and returns the same result from the entry's committed `test/0` battery. Each corpus entry is an Erlang module compiled from committed source; the gate removes both `Dbgi` and `Docs` before recovery so neither source path can participate.
+For stripped BEAM, <!-- m:beam_recompile_frac -->19 / 19<!-- /m --> committed corpus entries recover to Core Erlang source that recompiles under Erlang/OTP 27.3.4, preserves the original export set, and returns the same result from the entry's committed `test/0` battery. Each corpus entry is an Erlang module compiled from committed source; the gate removes both `Dbgi` and `Docs` before recovery so neither source path can participate.
 
-This is a `test/0` recompile-execution differential, not a claim of equivalence for every input to every exported function. The original and recovered source are compiled independently by real `erlc`; real `erl` then compares exit status and stdout. A mutation control replaces a recovered `test/0` with one that raises while still recompiling with matching exports, and requires the runtime leg to reject it.
+The measurement covers each module's committed `test/0` cases. `erlc` compiles the original and recovered source independently; the harness runs both with `erl` and compares exit status and stdout. A control replaces a recovered `test/0` with one that raises, while preserving compilation and exports, and checks that the runtime comparison rejects it.
 
 The Linux CI test leg pins OTP 27.3.4 and makes missing `erlc` or `erl` fatal. macOS and Windows retain explicit optional reporting when that toolchain is absent. Reproduce the Linux gate with:
 

@@ -1,6 +1,6 @@
 # Native (PE / ELF / Mach-O / NE)
 
-`disrobe` ships its own in-tree x86-64 and AArch64 decompiler, and around it the layer that recovers a binary's symbols, disassembles it, identifies what built and protected it, and patches, fingerprints, or diffs it. It also hands Ghidra and IDA clean, unpacked, symbol-rich input, and can drive Ghidra headlessly in one command.
+`disrobe` includes native decompilation for x86-64, AArch64, ARM32, and MIPS32, alongside symbol recovery, disassembly, identification, patching, fingerprinting, and diffing. It can export recovered information to Ghidra and IDA, and drive Ghidra headlessly. Architecture-specific output and limits are described in the [decompile guide](languages/native-decompile).
 
 Two adjacent surfaces have their own pages: [native decompile](languages/native-decompile) for the in-tree decompiler and the Ghidra backend, and [native unpacking](languages/native-unpack) for packers, protectors, and bytecode-VM devirtualization.
 
@@ -135,6 +135,6 @@ The reusable rendering logic lives in `disrobe_pass_native::entropy_viz` (`entro
 ## Limits
 
 - No committed benchmark compares the in-tree decompiler with Ghidra or IDA, so this guide states no ranking against them. What it does state: `disrobe` hands either one clean, unpacked, symbol-rich input, and can drive Ghidra headlessly. See [native decompile](languages/native-decompile) for the in-tree decompiler, its two grading levels, and the Ghidra backend.
-- Virtualizing protectors (Themida, VMProtect) are detect-and-carve only, never a fabricated devirtualization. See [native unpacking](languages/native-unpack) for what survives and why.
+- Themida and VMProtect support covers detection and section carving. See [native unpacking](languages/native-unpack) for the available outputs and recovery limits.
 - Authenticode chain validation walks to an embedded bundle of eight trusted code-signing roots and covers RSA PKCS#1 v1.5 and ECDSA P-256/P-384. Anything outside that lands as `UnsupportedAlgorithm` or `UntrustedChain` rather than a pass.
 - The Delphi VMT walk accepts a class only when its VMT is self-consistent, so a partially-overwritten or hand-built table yields no class rather than a guessed one.

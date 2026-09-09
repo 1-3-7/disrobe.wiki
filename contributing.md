@@ -8,7 +8,7 @@ Contributions are welcome; see the [contributing guide](https://github.com/1-3-7
 
 ```sh
 cargo build --release
-cargo test -p <crate> --features <the crate's test features>   # test a single crate
+cargo test -p <crate> --features <the crate's test features>
 ```
 
 > The JVM decompiler can be memory-intensive on adversarial input. Prefer per-crate test runs over a bare workspace-wide `cargo test --workspace` when iterating locally.
@@ -67,7 +67,7 @@ cargo run -p xtask -- graphs            # regenerate docs/assets/*.svg
 cargo run -p xtask -- graphs --check    # fail if committed SVGs are stale (CI runs this)
 ```
 
-After changing a number in `xtask/data/`, rerun `graphs` and commit the regenerated SVGs; the `graphs` CI job rejects any drift. Numbers come only from a committed test gate or a local measurement harness, never from the tool grading its own output, and no competitor recovery percentage is plotted.
+After changing a number in `xtask/data/`, rerun `graphs` and commit the regenerated SVGs; the `graphs` CI job rejects any drift. Numbers must identify their committed test gate or local measurement harness, comparison rule, and denominator. Distinguish independent comparisons from self-reported coverage; no competitor recovery percentage is plotted.
 
 ## Docs and the wiki
 
@@ -82,16 +82,16 @@ python scripts/wiki_sync.py --check --out ./.wiki-build  # fail on drift
 
 A new ecosystem pass is a new `disrobe-pass-<name>` crate that:
 
-1. Implements the shared `Pass` trait, declaring its required and produced capabilities and its rung transition.
-2. Climbs the [five-rung IR ladder](ir-ladder) rather than jumping rungs.
+1. Implements the shared `Pass` trait with an ID, detector, output kind, and artifact transformation.
+2. Uses the [IR representation](ir-ladder) appropriate to its output; raw-to-raw extraction is a valid transition.
 3. Ships a `pass_run_envelope_roundtrip` test and at least one real-fixture integration test in `crates/disrobe-cli/tests/`.
 4. Wires its standardized emits, returning explicit `applicable: false` stubs for emits it cannot produce.
 
 Every capability claim must be backed by a fixture in `corpus/` and a passing test; nothing aspirational ships as done. Fixtures are baked locally from known-good inputs by `corpus/generate.{sh,ps1}`; copyrighted third-party obfuscated bytecode is never committed to the public corpus.
 
-## No fabrication
+## Recovery evidence
 
-A decode that only passes against synthetic, self-generated fixtures is not a feature. Per-pass work is verified against a real corpus and the upstream format spec. Partial recovery carries a confidence tier; detect-only is stated as detect-only. If you are not sure a capability works against real-world input, say so in the PR.
+Test recovery against independently produced corpus artifacts and the upstream format specification. Hand-built fixtures should cover boundaries and failure cases as well. Record the input versions, recovered members, and remaining losses; distinguish detection from recovery in the command output and documentation.
 
 ## Reporting bugs
 

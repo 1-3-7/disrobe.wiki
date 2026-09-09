@@ -35,13 +35,13 @@ The CLI accepts these global output flags. A command can reject a format that do
 disrobe scan firmware.bin --sarif > findings.sarif
 ```
 
+`detect` also supports JSON, NDJSON and SARIF. Its structured output includes each matching detector, confidence score and signature markers. SARIF records use note severity and identify the input file; a format detection alone does not establish a vulnerability.
+
 ## The standard recovery loop
 
 ```sh
-disrobe auto input.bin --out recovered/ --capture-stages   # recover
-disrobe status                                              # what landed in ./out/
-disrobe context --out recovered/                           # per-pass verdict + confidence
-disrobe verify recovered/final/*.dr                        # check envelope integrity
+disrobe auto input.bin --out recovered/ --capture-stages
+disrobe context --out recovered/
 ```
 
 The next pages cover [global flags](cli/global-flags) in full, the [complete command reference](cli/reference), the [diff and guard tooling](cli/diff-guard), and the [daemon surface](cli/serve).

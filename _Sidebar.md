@@ -4,10 +4,10 @@
 - [Installation](installation)
 - [Quickstart](quickstart)
 - [Reading a result](reading-a-result)
+- [Capability map](capabilities)
 
 **Architecture**
 - [Overview](architecture)
-- [Whitepaper: deterministic static recovery](architecture/whitepaper)
 - [The five-rung IR ladder](ir-ladder)
 - [Passes and pass selection](passes)
 - [The chain runner](chain)

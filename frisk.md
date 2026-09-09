@@ -1,6 +1,10 @@
 # Recon, prowl, and indicators
 
-`disrobe frisk` is `disrobe`'s built-in recon engine. Point it at any file, directory, APK, or disrobe-recovered source tree and it surfaces leaked secrets (cloud keys, SaaS/AI tokens, private keys), API endpoints and routes, cloud-storage buckets, Android manifest exposure (deep-link schemes and hosts, exported components, content-provider authorities, dangerous permissions), and IOCs (URLs, domains, IPs, emails, `.onion`, webhooks), each with its file, line, and column. Because `disrobe` recovers the real source first, frisk searches truth, not a shell grep, and it is fully encoding-safe.
+`disrobe frisk` scans files, directories, APKs, and recovered source trees for secrets and indicators.
+Findings include cloud keys, service tokens, private keys, API routes, storage buckets, URLs,
+domains, IP addresses, emails, `.onion` addresses, and webhooks. Android manifest analysis reports
+deep links, exported components, content-provider authorities, and dangerous permissions.
+Findings carry source locations so you can inspect the surrounding content.
 
 ## Usage
 

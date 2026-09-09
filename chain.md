@@ -25,12 +25,12 @@ Representative chains:
 When you want to pin the pipeline rather than auto-detect:
 
 ```sh
-disrobe chain input.bin --chain 'pyarmor+py-decompile' --out recovered/
+disrobe chain input.bin --chain 'pyarmor.unpack,py.decompile' --out recovered/
 disrobe chain input.bin --chain 'auto:8' --out recovered/        # auto-detect, depth 8
-disrobe chain input.bin --chain 'pyarmor+py-decompile' --chain-pin pyarmor@0.10.0,py-decompile@0.10.0
+disrobe chain input.bin --chain 'auto:8' --chain-pin pyarmor.unpack --out recovered/
 ```
 
-`--chain-pin` locks each pass to a specific version so a recovery is reproducible against an exact pass build.
+Explicit chains use comma-separated pass IDs from `disrobe passes`. With `--chain auto[:N]`, `--chain-pin` fixes a pass prefix before automatic selection continues; it does not select package versions.
 
 ## Layered payload recovery
 

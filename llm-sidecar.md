@@ -13,6 +13,10 @@ disrobe py decompile module.pyc --out recovered/ --metadata-pack-4 --llm-briefs
 
 By default the bundle is written next to the primary output as `<stem>.disrobe.llm.json`. Override with `--metadata-out <path>` and choose the format with `--metadata-format json|jsonl|cbor|msgpack`.
 
+The [sidecar example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/sidecar.json)
+shows workspace initialization, recovery and recompilation of `add.py`, and the resulting
+Pack-4 bundle. It includes the commands, generated-file hashes, and reconstruction briefs.
+
 ## The four packs
 
 Packs are cumulative presets over the 18 categories:
@@ -64,7 +68,7 @@ The `cfg` and `dfg` categories are summaries of the normalized IR, so a command 
 
 Both categories are emitted as one entry describing the whole module. `function` names the unit, `blocks` carries every basic block with the `label` of the function it belongs to, and `edges` carries `from` and `to` block indices with a `kind` of `fallthrough`, `branch_true`, `branch_false` or `jump`. A `functions` array carries the per-function address, export flag, cyclomatic complexity and block count. The `dfg` value reports memory `defs`, the `uses` each def reaches, and `unreached_reads` for reads no write reaches.
 
-An input that never reaches Mir still gets an entry, reported as `applicable: false` with a `reason` naming the rung it did not reach. That is a different fact from a module that does reach Mir and genuinely has nothing to report, which is `applicable: true` with an empty array. A consumer must not treat the two as the same.
+An input that never reaches Mir gets `applicable: false` and a `reason` naming the missing rung. A module that reaches Mir but produces no findings gets `applicable: true` with an empty array. Consumers can distinguish an unavailable analysis from a completed analysis with no findings.
 
 ## Auth-gated categories
 
@@ -72,10 +76,12 @@ The `decryption-keys` category exposes recovered keys and IVs and is gated: pass
 
 ## Provenance sidecars
 
-Independently of the metadata bundle, a chain run writes two provenance artifacts:
+Independently of the metadata bundle, a chain run records its stages and recovery results:
 
 - `recovery.json`: per-pass status, confidence-tier histogram, and timings. Summarize with `disrobe context --out <dir>`.
-- `provenance/<file>.map.json`: a line-level map from each recovered source line to `(pass, source_offset, opcode_range, confidence)`. A reviewer traces any line of recovered source back to the exact bytes it came from, and to the confidence of that recovery.
+- `chain.json`: stage identities, input and output hashes, detector choices, and verdicts.
+
+See [Reading a result](reading-a-result) for the full output contract. A line-level provenance map is not a guaranteed output of every chain run.
 
 ## The `.disrobe/` workspace
 

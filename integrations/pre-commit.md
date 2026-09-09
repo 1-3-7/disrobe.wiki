@@ -1,6 +1,6 @@
 # pre-commit hook
 
-`disrobe` ships a [pre-commit.com](https://pre-commit.com) hook that scans staged files and **fails the commit when a packed or protected artifact is detected**. Use it to stop someone from accidentally (or maliciously) committing a UPX-packed binary, a PyArmor-protected module, a PyInstaller one-file build, or a SourceDefender/Nuitka/PyFreeze blob.
+The [pre-commit](https://pre-commit.com) hook scans staged files and rejects a commit when a configured detector identifies a packed or protected artifact. Analysis errors also reject the commit.
 
 ## Setup
 
@@ -20,11 +20,19 @@ Then install it:
 pre-commit install
 ```
 
-The hook requires the `disrobe` binary on `PATH` (install from the [Releases page](installation)), or point it at an explicit path with the `DISROBE_BIN` environment variable. It also needs `python3` available to parse the chain report.
+The hook requires Bash and the `disrobe` binary on `PATH` (see [installation](installation)), or an explicit Disrobe path in `DISROBE_BIN`. It uses `python3` to parse the chain report. Set `DISROBE_PYTHON` to select another Python 3 executable.
+
+On Windows, use Git Bash or add Git for Windows' `bin` directory to the shell's `PATH`. For a default installation and a project virtual environment:
+
+```powershell
+$env:PATH = "C:\Program Files\Git\bin;$env:PATH"
+$env:DISROBE_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+pre-commit run --all-files
+```
 
 ## What it detects
 
-For each staged file the hook runs `disrobe auto <file> --json` against a throwaway output directory and inspects the chain's chosen detector picks. By default it blocks only the **high-precision packer/protector detectors**, which key off unambiguous structural magic and do not false-positive on ordinary source:
+For each staged file, the hook runs `disrobe auto <file> --json` with a temporary output directory and checks the chain's chosen detector picks. The default configuration blocks these passes:
 
 | Detector pass | Blocks |
 |---|---|
@@ -35,15 +43,16 @@ For each staged file the hook runs `disrobe auto <file> --json` against a throwa
 | `nuitka.extract` | Nuitka-compiled binaries |
 | `pyfreeze.extract` | Frozen-Python blobs |
 
-This is deliberately conservative: it blocks exactly the formats above, nothing more.
+Source-level obfuscation detectors are excluded from the default configuration.
 
 ## Tuning
 
-Three environment variables tune the gate:
+Environment variables configure the gate:
 
 | Variable | Default | Effect |
 |---|---|---|
 | `DISROBE_BIN` | `disrobe` | Path to the `disrobe` binary. |
+| `DISROBE_PYTHON` | `python3` | Path to a Python 3 executable. |
 | `DISROBE_BLOCK_PASSES` | the six passes above | Comma-separated detector pass-ids to block. |
 | `DISROBE_BLOCK_FAMILIES` | *(empty)* | Comma-separated detector **families** to additionally block. |
 

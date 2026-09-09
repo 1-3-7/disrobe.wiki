@@ -78,13 +78,18 @@ Only two things are absent from the static artifact and therefore unrecoverable:
 
 ## Limits
 
-- The Dalvik body figure measured on the gitignored real FOSS apks is a self-report, not verifier-attested. Across all three apks the lifter self-reports a lowered body for <!-- m:dalvik_body_frac -->83609 / 83943<!-- /m --> methods that declare a code item, <!-- m:dalvik_body_pct -->99.6%<!-- /m -->. That denominator excludes 5,573 abstract, native, and interface-instance declarations that cannot carry a body; the same numerator over all 89,516 declared methods is 93.4%. The figure counts the lifter returning a body rather than a throw-stub, so it grades its own output. Those apks are gitignored, so neither figure below re-derives in CI.
+Disrobe reports lowering <!-- m:dalvik_body_frac -->83662 / 83943<!-- /m --> methods with code items across three SHA-256-pinned FOSS APKs, or <!-- m:dalvik_body_pct -->99.7%<!-- /m -->. This counts emitted bodies. The APKs contain 89,516 declared methods, including 5,573 abstract, native, and interface-instance declarations without bodies.
 
-Per apk, self-reported bodies over methods that declare a code item: transmissionic 26,337 of 26,416, rustdesk 29,825 of 29,983, and enrecipes 27,447 of 27,544.
+The JVM check selects non-stub methods by a deterministic hash of each method name and re-hosts their bodies in isolated carriers. Of the bodies presented, <!-- m:dalvik_body_attested_frac -->2988 of 2998<!-- /m --> pass `-Xverify:all` without being invoked. Another 5,421 sampled bodies are ungraded: 1,407 constructors, 1,730 invokespecial receivers, 2,141 unresolved dependencies, and 143 other exclusions. The recovery chart's data records the full candidate and sample populations.
 
-A separate and much smaller population is graded by the real JVM rather than self-reported. Of 83,577 non-stub candidate bodies, a deterministic 100-permille sample takes 8,414, and 2,998 of those can be re-hosted into an isolated carrier. Of the ones presented, <!-- m:dalvik_body_attested_frac -->2985 of 2998<!-- /m --> pass `-Xverify:all`. The remaining 5,416 are excluded by harness limits and are ungraded rather than passing: 1,407 constructors, 1,730 invokespecial receivers, 2,137 unresolvable framework dependencies, and 142 others.
+| APK | Emitted bodies / methods with code | JVM accepted / presented |
+| --- | ---: | ---: |
+| Transmissionic | 26,360 / 26,416 | 988 / 989 |
+| RustDesk | 29,841 / 29,983 | 1,217 / 1,223 |
+| EnRecipes | 27,461 / 27,544 | 783 / 786 |
 
-Per apk, attested bodies over bodies presented: transmissionic 987 of 990, rustdesk 1,215 of 1,221, and enrecipes 783 of 787. Every attested and every rejected body is listed by name under `crates/disrobe-pass-jvm/tests/golden/dalvik_body_attest/`, so a body cannot start failing the verifier while the count stays flat.
+Every previously accepted body remains accepted, and three additional bodies now verify. Two previously rejected `measureContentWidth` bodies are now ungraded; they are excluded from the accepted count. Verdicts are pinned by method name under `crates/disrobe-pass-jvm/tests/golden/dalvik_body_attest/`. These measurements use local APKs; CI checks the published counts and the separate committed-DEX corpus.
+
 - Runtime-keyed string schemes (system property, environment, clock, secure random, or a live cross-class table, as Stringer sometimes uses) are flagged as walled instead of faked.
 - A DexGuard routine that derives its key from runtime-only state (a system property, the environment, the clock, or a secure random) is reported as runtime-keyed rather than guessed.
 - Commercial DexGuard is paid Guardsquare software whose protected output is unsafe to build on an analysis box, so that path is validated against a benign sample that exhibits the same reflection-string-decryption technique. The sample is a hand-written `.java` compiled by real `javac` and dexed by real `d8`; the plaintext it is graded against is the stdout of the same program run under a real JVM, not a list written beside the fixture.

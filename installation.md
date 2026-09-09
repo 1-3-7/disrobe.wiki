@@ -1,6 +1,6 @@
 # Installation
 
-`disrobe` is distributed two ways: **prebuilt binaries** from the GitHub Releases tab, and **build from source** with a single Rust toolchain. There is intentionally no PyPI/npm/Homebrew/crates.io/Docker channel for the binary itself; GitHub Releases is the canonical distribution point.
+Install `disrobe` from **GitHub Releases** or build the CLI from source. GitHub Releases is the canonical distribution point for the standalone binary; the Python bindings are a separate integration.
 
 ## Prebuilt binaries (recommended)
 
@@ -9,7 +9,8 @@ Each tagged release attaches prebuilt, statically-linkable binaries for the comm
 | OS | Architectures |
 |---|---|
 | Windows 10/11 | x86-64, ARM64 |
-| Linux (glibc + musl) | x86-64, ARM64 |
+| Linux (glibc) | x86-64, ARM64 |
+| Linux (musl) | x86-64 |
 | macOS 13+ | x86-64, ARM64 (Apple Silicon) |
 
 1. Download the archive for your platform from the [Releases page](https://github.com/1-3-7/disrobe/releases).
@@ -33,16 +34,19 @@ Each tagged release attaches prebuilt, statically-linkable binaries for the comm
 
 ## Build from source
 
-Building requires **Rust 1.95 or newer** (stable). That is the only build dependency for the core; the optional external backends are fetched separately (see below).
+The workspace declares **Rust 1.95** as its minimum supported version. Use the repository's selected
+Rust toolchain and a linker/C toolchain for your target; native dependencies also compile during the
+build. On Windows with the MSVC target, install the Visual C++ build tools and Windows SDK. Optional
+analysis backends and the language runtimes used by grading tests are separate prerequisites.
 
 ```sh
 git clone https://github.com/1-3-7/disrobe
 cd disrobe
-cargo build --release
+cargo build --locked --release -p disrobe-cli --bin disrobe
 ./target/release/disrobe --version
 ```
 
-A release build takes roughly four to six minutes on commodity hardware. The binary lands at `target/release/disrobe`; copy it onto your `PATH`.
+The binary lands at `target/release/disrobe`; copy it onto your `PATH`.
 
 ### Per-OS notes
 
@@ -52,12 +56,13 @@ A release build takes roughly four to six minutes on commodity hardware. The bin
 
 ## The dependency boundary
 
-Building and running `disrobe` are one dependency set. Grading and reproducing its published numbers are two others, and the three never blur together.
+The required tools depend on whether you are building the CLI, selecting an external backend,
+or reproducing a measurement.
 
 | Category | What is in it | What breaks without it |
 |---|---|---|
-| Core (build and run) | Rust 1.95+ stable, nothing else | Nothing; `cargo build --release` produces the full binary |
-| Optional backend | Ghidra, CFR, jadx, ILSpy, de4dot, and others, selected with `--backend <tool>` | One feature: that pass falls back to the in-house default, which still runs |
+| CLI build | Supported Rust toolchain and target linker/C toolchain | The CLI cannot be built until its compiler and native dependency prerequisites are present |
+| Optional backend | Ghidra, CFR, jadx, ILSpy, de4dot, and others, selected by the command's backend option | Behavior depends on the command's selection and fallback contract; inspect the reported backend, especially when the requested tool is unavailable |
 | Grading only | CPython, `javac`, the real JVM verifier, wasmtime, `lua`/`luac`, MRI, the .NET SDK, and the Go toolchain | One grade: the recovery is unaffected, but that ecosystem's number cannot be regraded locally |
 | Benchmark repro only | The pinned competing tools in `evidence/competitors/` | One number: the head-to-head row cannot be reproduced; `disrobe`'s own recovery is unaffected |
 
@@ -65,7 +70,9 @@ The per-ecosystem list for the last two rows is in [evidence/README.md](https://
 
 ## Slim build
 
-`cargo build --release` produces the full everything-binary: every language and format pass compiled in. For a smaller artifact, opt into a slim build that keeps the always-on core (Python bytecode, native PE / ELF / Mach-O, and the container and format layer) and drops the optional passes:
+The CLI's default features select the full build. For a smaller artifact, the slim build keeps
+the always-on core and drops optional passes. A command can remain visible in help while its
+implementation reports that the corresponding feature was not compiled in:
 
 ```sh
 cargo build -p disrobe-cli --release --no-default-features
@@ -73,7 +80,14 @@ cargo build -p disrobe-cli --release --no-default-features
 cargo build-slim
 ```
 
-Slim drops the optional language and format passes (JavaScript / TypeScript, WebAssembly, JVM / Android, .NET, Go, Lua, PHP, Ruby, BEAM, Swift, AS3, and more) and the multi-stage `auto` chain. It also drops every network and asynchronous surface: the HTTP server, the gRPC endpoint, the MCP companion, the `prowl` harvester, and the HTTP client that `install-deps` uses to download a third-party tool. A slim binary links none of `tokio`, `axum`, `tonic`, `tower-http`, `tokio-util`, `tokio-stream`, `reqwest`, `hyper`, `rustls`, `rmcp` or `keyring`, which a committed CI gate enforces by reading the dependency tree, so the binary cannot open a socket at all. Dropping the passes also drops large dependency trees such as the embedded JavaScript engine and the WebAssembly toolchain. On a Windows release build that trims the binary from 112.8 MB to 44.1 MB, about 61 percent smaller. Both figures are decimal megabytes measured on this repository's release profile, which strips symbols and links with fat LTO; the exact figure varies by platform and toolchain. A slim `--help` also lists 42 subcommands rather than 67, because a pass that is not compiled in is not declared. The `wasm` subcommand is one of the surfaces that does stay declared in a slim binary. If you run it, it reports why the pass is missing:
+Slim excludes optional language passes and their dependencies, including the embedded JavaScript
+and WebAssembly toolchains. It also excludes optional service and collection surfaces. The
+dependency-tree gate enforces the expected crate graph for the selected features.
+
+Binary size and command availability depend on the target, source revision and selected features.
+Compare builds of the same revision with the same compiler and profile before claiming a size
+reduction. Some commands are omitted from help; others, including `wasm`, remain declared and
+report the missing feature when invoked:
 
 ```text
 $ disrobe wasm decompile app.wasm

@@ -1,49 +1,48 @@
 # The five-rung IR ladder
 
-Every artifact `disrobe` recovers climbs the same five-rung intermediate-representation ladder. A pass never jumps arbitrarily; it lifts an artifact from one rung to the next, which is what lets passes from completely different ecosystems compose through a shared envelope.
+Disrobe uses five intermediate representations, from original bytes to rendered source. A recovery can use several rungs or stop at one. Unpackers commonly transform raw bytes into another raw artifact; passes do not have to visit each rung in order.
 
-```text
-   Raw  ──>  Disasm  ──>  MIR  ──>  HIR  ──>  Surface
-   bytes     opcodes      mid       high      source
-```
+![Five representations from bytes to source](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/ir-ladder.png)
 
-The rungs are defined once in `disrobe-ir` as `Rung::{Raw, Disasm, Mir, Hir, Surface}` and are the same for Python bytecode, JVM classfiles, .NET CIL, Lua chunks, WebAssembly, and native binaries.
+The shared `disrobe-ir` enum defines `Rung::{Raw, Disasm, Mir, Hir, Surface}`. Individual backends choose the representations needed for their supported inputs.
 
-## Rung 1: Raw
+## Raw: file bytes
 
-The original bytes, exactly as received, wrapped in an envelope with its detected format and BLAKE3 root recorded. Unpacking and decryption passes (UPX unpack, PyArmor decrypt, PyInstaller extract, container extraction) operate at this rung: they take raw bytes and emit raw bytes that are structurally cleaner but still pre-disassembly. This is where byte-exact recovery lives: a UPX-unpacked image at the Raw rung carries the original executable code (`.text`) and exception data (`.pdata`) bit-for-bit, with only the loader-rebuilt relocations and IAT (resolved by the OS loader at run time, never stored in the packed file) left as residual.
+The input bytes and recovered container members. Format detection, extraction, unpacking, and decryption operate here. A byte comparison can grade a recovered member when its original is available; a successful extraction alone does not establish byte identity.
 
-## Rung 2: Disasm
+## Disasm: instructions
 
-The artifact decoded into a per-instruction listing: CPython opcodes, JVM bytecode, CIL, Lua VM instructions, Wasm operators, or native machine instructions via Capstone/iced-x86/yaxpeax. Disassembly is faithful and lossless: a 1:1 decode of the bytes, with offsets preserved. `disrobe py disasm`, `disrobe beam disasm`, `disrobe as3 disasm`, and `disrobe pickle disasm` all stop here deliberately.
+Decoded operations with their offsets, operands, and labels. Commands such as `disrobe py disasm`, `disrobe beam disasm`, and `disrobe as3 disasm` expose instruction listings directly. The supported decoder and input format determine which bytes can be represented.
 
-## Rung 3: MIR (mid-level IR)
+## MIR: basic blocks
 
-A normalized, control-flow-aware representation: basic blocks, an explicit CFG, stack effects resolved, super-instructions un-fused, jump targets relocated. This is the rung where decompilers do the structural work that separates a faithful disassembly from readable source. For Python specifically, the **frame-tree pre-pass** runs here: the nested source-construct tree is reconstructed from the 3.11+ exception table *before* the instruction walk, which eliminates the single-pass stack-walker desync that other Python decompilers suffer from.
+Normalized operations and control flow: blocks, branches, stack effects, and values. This representation gives structural recovery a common vocabulary without requiring the original source syntax.
 
-## Rung 4: HIR (high-level IR)
+## HIR: program structure
 
-Structured control flow recovered: loops, conditionals, try/except/finally, with-blocks, comprehensions, pattern-match arms, generator state machines. Names, types, and idioms are recovered where the source language has them (Kotlin idiom recovery from JVM bytecode, C# vs F# vs VB shapes from CIL). The HIR is language-shaped but not yet rendered as text.
+Recovered loops, conditions, expressions, and other source constructs. Available names and types come from the input's metadata and the backend's analysis. Missing information can limit the structure a pass recovers.
 
-## Rung 5: Surface
+## Surface: readable source
 
-The final rendered source: Python, Java, Kotlin, C#, F#, VB, Rust, TypeScript, WAT, C, Lua, Erlang, or whatever the target dictates. For Python this is where the **round-trip metric** runs: the emitted file is recompiled on the matching interpreter and compared opcode-for-opcode against the original. The verdict is recorded as `PERFECT` (byte-identical), `SEMANTIC` (same program, different layout), or `CODE_DIFF` (a real bug, fixed before ship).
+Rendered text in the selected output language, such as Python, Java, C#, Lua, Erlang, WAT, C, Rust, or TypeScript. Some backends produce pseudo-source. Consult the language guide and recovery report before treating an output as compilable or behaviorally equivalent to its input.
 
-## Why the ladder matters
+Python's published comparison recompiles output and compares normalized opcode structure. It excludes jump targets and most operands, so agreement measures that structure rather than program equivalence. See [the comparison rules and measured population](languages/python#measured-opcode-structure).
 
-- **Composition.** Because a pass only declares "I take rung N, I produce rung N+1," the chain runner can stitch passes from different crates without any of them knowing about each other.
-- **Honest partial recovery.** If a decompiler can climb to HIR but not cleanly render Surface, it can stop and emit the HIR/Disasm artifact with a `PARTIAL` or `SKELETON` confidence tier rather than fabricating source.
-- **Transcoding.** `disrobe-ir` carries a transcode registry keyed on `(from_version, from_rung, to_version, to_rung)`, so an envelope can be migrated across schema versions while staying at the same rung. `disrobe envelope migrate-check <from.dr> <to.dr>` validates that such a path exists and that every required capability stays satisfiable.
+## Composition and storage
+
+The chain runner uses detectors to select passes and re-inspects each stage's output. The shared artifact envelope carries the representation and integrity metadata. Rung names describe what an artifact contains; they do not determine the next pass by themselves.
+
+The transcode registry is keyed by `(from_version, from_rung, to_version, to_rung)`. `disrobe envelope migrate-check <from.dr> <to.dr>` checks whether a registered migration path satisfies the required capabilities.
 
 ## Confidence tiers
 
-Surface output is tagged with one of four tiers, defined in `disrobe-core`:
+Recovery producers map their evidence to four tiers in `disrobe-core`:
 
-| Tier | Meaning |
+| Tier | Assigned for |
 |---|---|
-| `exact` | Reserved for byte-roundtrip-verified output. |
-| `semantic` | Same program, different but equivalent layout. |
-| `partial` | Some bodies recovered, some left as disasm or stubs. |
-| `skeleton` | Structure recovered, bodies emitted as `pass`/placeholder. |
+| `exact` | A byte-roundtrip-verified signal. |
+| `semantic` | A recompilation-equivalence or full-body-lift signal. |
+| `partial` | Some recovered bodies or structured output without verification. |
+| `skeleton` | Signatures only or no recovered body. |
 
-These tiers propagate into the `recovery.json` sidecar and the `--llm` bundle, so a downstream consumer always knows how much to trust each recovered symbol.
+These are producer-reported classifications. In particular, `semantic` can mean that a full body was lifted without an independent execution comparison. Read the accompanying evidence and [result documents](reading-a-result) for the limits of a recovery.

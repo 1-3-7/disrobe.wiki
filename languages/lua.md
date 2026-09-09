@@ -88,12 +88,12 @@ Set `DISROBE_DEBUG=lua` to trace the capture analysis. It emits `prometheus_vmif
 ## Limits
 
 - Where `fully peeled` is `false` the report carries the residual marker names and the reason (runtime key, anti-tamper variant, unmodeled VM tier, or a refused Vmify recovery).
-- Runtime-key and anti-tamper variants (MoonSec v3 with an encrypted constant pool keyed at runtime) are the wall: the key is not present statically, so `disrobe` returns `fully_recovered: false` with a `runtime keys` residual marker.
-- The MoonSec `emulate_perm_builder` path interprets a bootstrap table-builder over its seed and is unit-tested on a realistic synthetic bootstrap of our own design whose permutation is derived at runtime. End-to-end validation against a real captured MoonSec dump is pending: no live sample is publicly available.
+- When a MoonSec v3 constant-pool key is available only at runtime, `disrobe` returns `fully_recovered: false` with a `runtime keys` residual marker.
+- The MoonSec `emulate_perm_builder` tests use a purpose-built bootstrap whose permutation is derived at runtime. These tests cover the table-builder algorithm; the corpus contains no captured MoonSec dump to establish end-to-end recovery.
 
 ### Prometheus Vmify refusals
 
-`Vmify` recovery either emits source that runs the same as the original or refuses. It never leaves a placeholder function standing in for a body it could not recover. A refusal names its cause, and where the cause is a specific expression it names the byte offset of that expression in the text the layer was reading.
+`Vmify` recovery refuses unsupported shapes instead of substituting placeholder functions for missing bodies. A refusal names its cause, and where the cause is a specific expression it names the byte offset of that expression in the text the layer was reading. The execution comparison below covers the committed Lua 5.1 Vmify fixtures.
 
 A refusal takes one of two shapes.
 

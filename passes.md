@@ -16,9 +16,9 @@ The CLI has two related surfaces:
 | Python | `nuitka.extract`, `pickle.classify`, `py.decompile`, `py.deob`, `py.disasm`, `pyarmor.unpack`, `pyfreeze.extract`, `pyinstaller.extract`, `sourcedefender.decrypt` |
 | Managed and mobile | `dotnet.classify`, `jvm.classify`, `mobile.classify`, `swift-objc.classify` |
 | Source and bytecode | `as3.classify`, `beam.classify`, `js.deob`, `lua.deob`, `php.peel`, `ruby.classify`, `scriptlang.classify`, `shell.deob`, `wasm.deob` |
-| Native and containers | `binfmt.container`, `go.classify`, `native.ne-structure`, `native.packer-unpack`, `nativelang.classify` |
+| Native and containers | `binfmt.container`, `go.classify`, `native.ne-structure`, `native.packer-unpack`, `nativelang.classify`, `webview.carve` |
 
-This distinction matters for reachability. For example, `disrobe webview` directly recovers Electron, Tauri, and Wails frontend assets, but the standard CLI's `chain` feature does not enable `webview.carve`, so `disrobe auto` does not advertise that pass. Use the direct command for that surface. Build feature selection can change the chain registry; inspect the binary you are running instead of relying on a copied count.
+The standard CLI enables automatic webview recovery: Electron and Tauri use `webview.carve`, while Wails uses `go.classify` with Go support enabled. `disrobe webview` also provides direct frontend extraction. Build features can change the chain registry; `disrobe passes` lists the routes in the binary you are running.
 
 The direct JavaScript catalog currently carries <!-- m:js_bundlers -->11<!-- /m --> bundler families. The WebAssembly catalog carries <!-- m:wasm_direct_helpers -->4<!-- /m --> direct-helper families; three transformations run through `wasm deob`, while Tigress-via-Emscripten and wasm-name-obfuscator are classification-only. These catalog counts describe direct command capability and do not add chain pass IDs.
 
@@ -57,9 +57,9 @@ Support is not universal. `auto` accepts only `--emit recovery`, and commands th
 
 ## Error codes
 
-Every failure carries a `DR-<DOMAIN>-<NNNN>` code rendered through miette diagnostics. Look any code up with:
+Many diagnostics carry a `DR-<DOMAIN>-<NNNN>` code. The curated error registry provides explanations for registered codes:
 
 ```sh
-disrobe explain DR-PYARM-0050
+disrobe explain DR-PYARM-0007
 disrobe explain CLI-1            # short form also works
 ```

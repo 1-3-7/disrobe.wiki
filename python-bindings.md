@@ -1,13 +1,18 @@
 # Python bindings
 
-`disrobe` ships a typed Python library that mirrors the full CLI surface. The
-importable `disrobe` module is built from `crates/disrobe-python` with pyo3
-(abi3, Python 3.9+) and wraps the same Rust library the CLI uses. Bytes go in;
-a concrete typed report object comes out. Output is deterministic: the same
-input produces the same report bytes.
+The [Python example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python.json)
+recovers the bundled WebAssembly addition function as WAT. The installed 0.10.5 package
+also passes [60 API checks](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python-tests.json),
+covering typed results, error payloads, artifact round trips, and CLI surface mappings.
 
-The library does not read or write the filesystem; the caller owns all I/O.
-Wheels are not published to PyPI; build from source.
+`disrobe` provides typed Python bindings for its analysis and recovery APIs. The
+module is built from `crates/disrobe-python` with pyo3 (abi3, Python 3.9+) and
+uses the same Rust implementations as the CLI. Analysis functions accept bytes
+and return typed reports.
+
+Most analysis calls leave file I/O to the caller. The optional Flutter engine-symbol
+cache reads and writes the directory passed as `cache_dir`. Build the bindings from
+source; wheels are not published to PyPI.
 
 ## Install
 
@@ -21,12 +26,13 @@ maturin develop --release
 For a redistributable wheel:
 
 ```sh
-maturin build --release
-pip install target/wheels/disrobe-*.whl
+maturin build --release --out dist
+pip install dist/disrobe-*.whl
 ```
 
-The `pyproject.toml` pins `maturin>=1.5,<2.0`, sets `module-name =
-"disrobe.disrobe"`, and points at `crates/disrobe-python/Cargo.toml`. On
+The `pyproject.toml` requires `maturin>=1.5,<2.0`, takes the version from the Rust
+workspace, sets `module-name = "disrobe.disrobe"`, and points at
+`crates/disrobe-python/Cargo.toml`. On
 Windows the crate's `build.rs` searches `PYO3_PYTHON`, an active
 `VIRTUAL_ENV`, and standard install locations; set `PYO3_PYTHON=<path-to-python.exe>`
 if none is found. A `py.typed` marker is shipped so pyright and mypy resolve
@@ -181,6 +187,7 @@ bundle: LlmBundle = {
 | Hermes | `hermes_disasm(bundle_bytes)` | `HermesDisassembly` |
 | | `hermes_lift(bundle_bytes)` | `HermesLift` |
 | | `hermes_info(bundle_bytes)` | `HermesInfo` |
+| Flutter | `flutter_engine_symbols(input, engine_symbol_map=None, *, source=None, cache_dir=None, no_cache=False)` | `FlutterEngineSymbols` |
 | Mach-O | `macho_dump(macho_bytes)` | `MachoReport` |
 | | `swift_analyze(macho_bytes)` | `SwiftReport` |
 | JVM / Android | `jvm_parse_class(class_bytes)` | `JvmClass` |
@@ -267,7 +274,7 @@ Language-keyed entry points that fan out to the per-language passes.
 def decompile(language: str, source: str | bytes) -> CanonicalSource: ...
 ```
 
-Wired families: `python`/`pyc` (py-decompile), `jvm-class`/`class`/`java`/`kotlin`
+Wired families: `python-bytecode`/`pyc` (py-decompile), `jvm-class`/`class`/`java`/`kotlin`
 (JVM lifter), `lua` (register lifter), `ruby` (YARV/mruby recovery),
 `php`/`php-bytecode` (eval-chain peel/op-array skeleton),
 `javascript`/`js`/`typescript`/`ts` (unminify). Binary-only targets (`go`,
@@ -718,11 +725,16 @@ See also [Python decompiler](languages/python) for the full decompiler design.
 
 ### `py_decompile`
 
-Decompiles a `.pyc` (with header) to source. Full CPython 3.14 stdlib coverage is
-<!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-code-object recompile equivalence (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m -->); the pinned
-200-module corpus is <!-- m:py_stdlib_pinned_pct -->96.53%<!-- /m --> (<!-- m:py_stdlib_pinned_count -->6068 of 6286<!-- /m -->, CI floor 96.51%). Legacy CPython
-1.0-3.7: <!-- m:py_legacy_pct -->78.5%<!-- /m --> proven-correct (CI floor <!-- m:py_legacy_count -->150 of 191<!-- /m -->; <!-- m:py_legacy_local_count -->166 of 191<!-- /m --> with the full
-interpreter zoo present).
+Decompiles a `.pyc` with its header to source. Normalized opcode-structure agreement
+on the fixed 574-module CPython 3.14 core population is
+<!-- m:py_stdlib_full_pct -->95.18%<!-- /m --> (<!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m --> code objects); the pinned
+200-module corpus is <!-- m:py_stdlib_pinned_pct -->96.67%<!-- /m --> (<!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m -->, regression threshold 96.67%). Legacy CPython
+1.0-3.7: the regression threshold is <!-- m:py_legacy_pct -->78.5%<!-- /m -->,
+or <!-- m:py_legacy_count -->150 of 191<!-- /m --> fixtures, checked through recompiled bytecode or structural token comparison.
+
+The 574-module population excludes `idlelib` and `turtledemo`. The structural
+comparison omits jump targets, most operands and `__annotate__` code objects;
+see the [comparison rules](languages/python#measured-opcode-structure).
 
 ```python
 import disrobe
@@ -1574,10 +1586,10 @@ resets all. `set_llm(sidecar)` attaches or removes the metadata sidecar dict.
 
 ## Scope
 
-- No file or directory handling: no `--out` trees, no `--capture-stages`, no
-  container extraction to disk. `auto` returns the plan document only.
+- `auto` returns the plan document without writing stage trees. `extract(data, out_dir)`
+  writes container members, and `flutter_engine_symbols` can use an explicit cache directory.
 - External backend tools (`jvm_backends`, `dotnet_backends`, `native_probe_backends`)
   are probed for availability but never executed.
-- AS3, Flutter, BEAM (beyond `disasm`/`parse`), and the freezer family beyond
+- AS3, BEAM (beyond `disasm`/`parse`), and the freezer family beyond
   PyInstaller/Nuitka have no dedicated bindings in this release.
 - No SARIF/NDJSON emitters and no `serve` daemon; drive the CLI or daemon directly.

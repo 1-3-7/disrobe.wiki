@@ -1,6 +1,6 @@
-# Native decompile (x86-64 to C or Rust; AArch64 to pseudo-C)
+# Native decompile
 
-`disrobe`'s own x86-64 decompiler lifts native machine code to C or idiomatic Rust, while its AArch64 decompiler emits pseudo-C. Neither requires an external tool or install step. Ghidra can run headlessly instead when you want its whole-program recovery.
+`disrobe`'s x86-64 decompiler emits C or Rust. Its AArch64, ARM32, and MIPS32 paths emit pseudo-C. These in-tree paths require no external decompiler. Ghidra is available as a separate headless backend.
 
 For symbol recovery, disassembly, and identification see the [native guide](languages/native); for packers and VM protectors see [native unpacking](languages/native-unpack).
 
@@ -8,8 +8,8 @@ For symbol recovery, disassembly, and identification see the [native guide](lang
 
 | Surface | Support |
 |---|---|
-| Architectures | x86-64 uses the shared IR pipeline and emits C or Rust; AArch64 uses object-context and NIR recovery to emit pseudo-C |
-| Output formats | C (default) for x86-64 and AArch64; idiomatic Rust for x86-64 only |
+| Architectures | x86-64 uses the shared IR pipeline; AArch64 uses object-context and NIR recovery; ARM32 (A32 and Thumb) and MIPS32 (big- and little-endian) use the p-code/NIR path |
+| Output formats | C or Rust for x86-64; pseudo-C for AArch64, ARM32, and MIPS32 |
 | Call resolution | Whole-program for validated direct same-image calls in linked AArch64 ELF inputs whose sibling target resolves unambiguously; unresolved, indirect, external, and ambiguous calls abstain. Relocatable AArch64 objects fail before output. |
 | Switch dispatch | Dense switch recovered from the binary's own jump table |
 | Type recovery | x86-64 structs from fixed-offset access (`p->field_8`), arrays from scaled indexing (`a[i]`), unions from conflicting widths, integer width and signedness per frame slot |
@@ -39,7 +39,7 @@ Output lands at `<out>/<stem>.c` or `<out>/<stem>.rs` alongside a `manifest.json
 
 ### Call resolution and structure
 
-`--backend native` (the default) is disrobe's own x86-64 and AArch64 decompiler: no external tool, no install step. It performs whole-program call resolution over every function the module discovers, not isolated per-function guessing. For linked AArch64 ELF inputs, a validated direct same-image call resolves its callee's real name and integer arity only when the sibling target is unambiguous. Indirect, external, malformed, unsupported, and ambiguous calls abstain. Relocatable AArch64 objects fail before output because section-qualified function identity is not yet carried through the CLI. Dense switch dispatch is recovered from the binary's own jump table rather than guessed. A function with no validated outgoing calls degrades to a plain leaf recovery, so stitching only ever improves recovery, never regresses it. AArch64 uses object-context recovery first, with the NIR lift and image-backed recovery available as narrower fallbacks.
+`--backend native` (the default) uses the in-tree decompiler. For linked AArch64 ELF inputs, a validated direct same-image call resolves its callee's real name and integer arity only when the sibling target is unambiguous. Indirect, external, malformed, unsupported, and ambiguous calls abstain. Relocatable AArch64 objects fail before output because section-qualified function identity is not yet carried through the CLI. Dense switch dispatch is recovered from the binary's own jump table. A function with no validated outgoing calls uses per-function recovery. AArch64 uses object-context recovery first, with the NIR lift and image-backed recovery available as narrower fallbacks.
 
 ### AArch64 scalar floating point
 
@@ -99,4 +99,4 @@ Constant-division recovery is held to the same C bar. It is measured over diviso
 - Constant-division recovery starts from a magic multiply, so a divisor the compiler lowered to a plain shift stays a shift in the output.
 - A magic multiply-shift sequence whose divisor the range check cannot confirm, including a fixed-point scale, is left as a multiply and a shift rather than rewritten.
 - A constant division is left alone when a back edge targets the first instruction of the matched sequence or an earlier address, when another control transfer lands inside the sequence, or when the sequence writes to memory.
-- Reach for `--backend ghidra` on large, deeply nested binaries where Ghidra's whole-program type and structure recovery still leads: `disrobe`'s job there is to hand it a clean, unpacked, symbol-rich input.
+- `--backend ghidra` runs the optional external decompiler on the input.

@@ -16,7 +16,7 @@ Three words describe how far recovery goes for a family, the same three the READ
 - **Partial**: the layer is identified and what is intact is extracted or peeled, with the residual stated.
 - **Detect-only**: identification plus a stated reason the rest cannot be recovered statically.
 
-A **wall** is the strongest case of detect-only: the data is not in the artifact at all, so no static tool recovers it without the runtime key, the live process, or the network-fetched payload. Every wall is detect-only, and detect-only also covers families that are identified but reported without static recovery. Detect-only is a useful triage result and not a failed analysis: see [refusal is a result](Home#refusal-is-a-result) for why, and [reading a result](reading-a-result) for what to do with one.
+A **wall** identifies a required input that is absent, such as a runtime key or network-fetched payload. Every wall is detect-only, and detect-only also covers families identified without static recovery. See [recovery limits](Home#recovery-limits) and [reading a result](reading-a-result) for how to interpret these reports.
 
 `disrobe catalog` prints the same three tiers with the `SupportQuality` labels the binary carries (`crates/disrobe-core/src/chain/obfuscator_catalog.rs`), where `full` is the Recover tier: `[full]`, `[partial]`, `[detect-only]`.
 
@@ -66,7 +66,7 @@ The [JS](languages/javascript) and [WebAssembly](languages/wasm) guides cover ea
 
 | Surface | Count | Families |
 |---|---|---|
-| **JVM / Android protectors** | <!-- m:jvm_families -->10<!-- /m --> | ProGuard/R8 (mapping replay), Zelix KlassMaster, Allatori, Stringer, DashO, DexGuard (detect + structural peel, with in-class string-decrypt emulation for the keyed-constant variants), BlackObfuscator (DEX deflattening); yGuard, SkidSuite2, JBCO (detect-only) |
+| **JVM / Android protectors** | <!-- m:jvm_families -->10<!-- /m --> | ProGuard/R8 (mapping replay to a name-restoration sidecar), Zelix KlassMaster, Allatori, Stringer, DashO, DexGuard (detect + structural peel, with in-class string-decrypt emulation for the keyed-constant variants), BlackObfuscator (DEX dispatcher recognition and block-order annotation); yGuard, SkidSuite2, JBCO (detect-only) |
 | **Android RASP vendors** | <!-- m:rasp_vendors -->8<!-- /m --> | Promon SHIELD, Guardsquare DexGuard RASP, Guardsquare ThreatCast, Appdome, OneSpan, Arxan / Digital.ai, Zimperium zShield, Licel DexProtector |
 | **.NET protectors** | <!-- m:dotnet_protectors -->23<!-- /m --> | ConfuserEx, ConfuserEx2, Dotfuscator, Dotfuscator CE, SmartAssembly, Babel, DeepSea, Spices.Net, Goliath, Skater, .NET Reactor, Eazfuscator.NET, CryptoObfuscator, ArmDot, Agile.NET, Obfuscar, Themida (.NET wrapper), ILProtector, MaxToCode, KoiVM, DotNetPatcher, NetCryptor, BitMono |
 
@@ -106,7 +106,7 @@ Stacked eval-chain obfuscation (FOPO, Better PHP Obfuscator, and the base64/gzin
 | Ecosystem | Coverage |
 |---|---|
 | **Go** | garble report graded None / Detected / Partial / Full; `garble -literals` simple and full-key literals recovered through static blob pairing plus bounded x86-64 thunk/inline emulation. Type names resolved above an <!-- m:go_typename_pct -->85%<!-- /m --> floor on the committed go1.26.3 fixture. |
-| **Ruby** | MRI/YARV 2.6-3.4 and mruby recompile-equivalence decompile; Ruby2Exe and Ocra freezers detected; JRuby and TruffleRuby AOT classified. |
+| **Ruby** | MRI/YARV 2.6-3.4 and mruby source recovery; the published MRI measure compares opcode-name multiset recall after recompilation. Ruby2Exe and Ocra freezers detected; JRuby and TruffleRuby AOT classified. |
 | **BEAM** | `.beam` and `.ez` chunk parse, Core Erlang lift, Elixir `Dbgi` quoted-AST recovery. |
 | **Swift / Obj-C** | Mach-O class-dump plus SwiftShield mapping parser and explicit-key single-byte XOR blob decoding; `objc_msgSend` call sites in recovered native bodies resolved to selector and receiver class. |
 | **ActionScript 3** | SWF parse and AVM2 disasm; commercial obfuscators (secureSWF, DoSWF, Kindi, Irrfuscator, swfLock) detect-only. |
@@ -137,6 +137,6 @@ Compiled webview frontends also have a direct static recovery path:
 disrobe webview desktop.exe --out frontend/
 ```
 
-The standard CLI build does not advertise `webview.carve` in its `auto` registry, so use the direct command for Electron, Tauri, and Wails assets.
+The standard CLI also recovers supported Electron and Tauri layouts through `webview.carve` in `auto`; Wails uses `go.classify`. See [Webview desktop frontends](languages/webview) for the output paths and package extraction workflow.
 
 With `--capture-stages`, stage outputs land in `out/01-*/`, `out/02-*/`, ..., `out/final/`. The full mechanism, including the depth cap, cycle detection, and the `chain.json` topology descriptor, is in [The chain runner](chain).

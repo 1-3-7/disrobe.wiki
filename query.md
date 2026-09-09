@@ -14,7 +14,7 @@ disrobe query app.exe capability network        # instructions tied to a capabil
 disrobe query classes implementors 'Lpkg/Root;' # concrete JVM/DEX implementors
 ```
 
-The query layer is built on the same function discovery the disassembler uses (call-target and prologue scanning), so it works without a symbol table. It accepts a `.dr` envelope at the Disasm or Mir rung; an envelope at any other rung is rejected with an explicit unsupported-rung error rather than silently returning empty or wrong results. The six verbs are:
+The query layer is built on the same function discovery the disassembler uses (call-target and prologue scanning), so it works without a symbol table. It accepts a `.dr` envelope at the Disasm or Mir rung; an envelope at any other rung is rejected with an explicit unsupported-rung error rather than silently returning empty or wrong results. The seven verbs are:
 
 | Verb | Returns |
 |---|---|
@@ -45,7 +45,7 @@ disrobe capabilities app.exe --json
 
 `disrobe capabilities` runs a rule engine over the same IR and reports the behaviors it matched, each mapped to MITRE ATT&CK techniques and Malware Behavior Catalog (MBC) IDs. Every match carries the instruction offsets that triggered it as per-rule evidence, so a finding can be traced to the exact bytes rather than taken on faith.
 
-The report names the detected format, the match count, and the per-rule evidence. It is the same engine surfaced through the [MCP server](integrations/mcp) and the `--llm` sidecar, so an agent gets the capability surface without re-deriving it.
+The report names the detected format, the match count, and the per-rule evidence. The [MCP server](integrations/mcp) also offers a behavior summary, which uses a separate byte-analysis API; its results are not interchangeable with this IR rule report.
 
 ## Where the IR comes from
 

@@ -34,17 +34,21 @@ disrobe wasm types module.wasm            # recover the GC type graph (struct / 
 
 ## Coverage and fidelity
 
-Per-op coverage is measured, not assumed, and it is not divided by a number disrobe produced. `wasm-tools 1.250.0` disassembles each committed `.wat` and its per-function instruction inventory is checked in at [`tests/golden/external_wasm_op_inventory.json`](https://github.com/1-3-7/disrobe/blob/main/crates/disrobe-pass-wasm-deob/tests/golden/external_wasm_op_inventory.json), keyed by each fixture's BLAKE3, so the denominator cannot shrink along with a decoder that stops finding instructions. Against that inventory disrobe lowers **1034** of the **1034** opcodes in the 38 parseable modules, and the two decoders agree instruction for instruction with none unseen. An opcode counts only when its function's re-emitted WAT re-assembles, so output that does not re-parse contributes nothing to the numerator while its instructions stay in the denominator. That covers all **133** of the **133** functions in those 38 parseable modules. The other 2 of the 40 corpus files are rejected by `wasm-tools` as well, and its error text is pinned beside them. The MVP instruction set plus the SIMD, atomics, bulk-memory, table/element, reference, and tail-call proposals are lowered.
+The committed corpus contains 40 `.wat` files. `wasm-tools 1.250.0` parses 38 of them into **133** functions containing **1034** instructions. Disrobe lowers all **1034** instructions across all **133** functions, with no instruction-inventory disagreements. Coverage includes the MVP instruction set and the SIMD, atomics, bulk-memory, table/element, reference, and tail-call proposals.
 
-Coverage of this kind is not correctness. The denominator is external, but the numerator is still disrobe counting the opcodes it lowered, and a lowering rule firing is not proof the lowering is right, so the figure is published in the self-reported tier. Regenerate the inventory with:
+The per-function reference inventory is stored in [`tests/golden/external_wasm_op_inventory.json`](https://github.com/1-3-7/disrobe/blob/main/crates/disrobe-pass-wasm-deob/tests/golden/external_wasm_op_inventory.json), keyed by each fixture's BLAKE3. Instructions count as covered only when their function's recovered WAT reassembles; failed output remains in the denominator. Both tools reject the remaining 2 files, whose reference error text is also pinned.
+
+This coverage measure records successful lowering and reassembly, with an external denominator and a self-reported numerator. The execution comparison below grades behavior separately. Regenerate the reference inventory with:
 
 ```sh
 cargo test -p disrobe-pass-wasm-deob --test external_op_denominator -- --ignored regenerate_external_inventory
 ```
 
-That regeneration demands `wasm-tools 1.250.0` and fails without it. The check itself reads only the checked-in inventory, so a missing tool can never turn into a pass.
+Regeneration requires `wasm-tools 1.250.0`. Routine coverage checks use the committed inventory.
 
-Op-coverage is not the same as execution-equivalence. Separately, all **57** of the 57 execution-eligible functions (a numeric or nullable-reference ABI the harness can isolate per-function or drive as a whole faithful module) are execution-equivalent to the original under wasmtime: the `semantic_differential` test compares return values, trap parity, and linear memory between the original and the recovered module, and 6 are byte-identical in memory.
+All **57** of the 57 execution-eligible functions match the original under Wasmtime over the test's input battery. Eligibility requires a numeric or nullable-reference ABI that can be isolated per function or exercised within a faithful whole module. The `semantic_differential` test compares return values and trap parity; the first 4096 bytes of linear memory also match in all 6 memory cases.
+
+Both sides run with the same limits: 2 MiB per linear memory or GC heap, at most eight linear memories and eight tables, and 1,024 elements per table. Each call receives two million fuel units; an epoch watchdog bounds the comparison. Imported functions trap instead of calling the host.
 
 `wasm deob` reverses three Wasm obfuscator families with byte- or IR-transforming passes: Jscrambler-WASM (strip integrity imports, fold opaque predicates), Wobfuscator (recover the eval op-table and lift each handler), and Wasmixer (unwrap the XOR decrypt stub, defragment). Tigress-via-Emscripten is detected from its Emscripten-marked exports, but `wasm deob` does not run its separate dispatcher-unflattening or `_Z` name helper.
 

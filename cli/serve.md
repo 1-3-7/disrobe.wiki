@@ -1,13 +1,19 @@
 # The daemon: HTTP, gRPC, LSP, MCP
 
-`disrobe serve` runs `disrobe` as a long-lived service over four protocols. The core capability is the same (analyze bytes, return recovered artifacts), exposed through whichever transport fits the caller.
+`disrobe serve` exposes byte classification and envelope operations over HTTP and gRPC,
+classification and error lookup over LSP, and pass-specific analysis, recovery, and workspace
+tools over MCP. Requests carry input bytes inline.
+
+The [protocol example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/services.json)
+records MCP initialization and an indicator query, LSP classification, and HTTP/gRPC health
+and classification requests. All three classification transports agree on the Wasm fixture's
+byte count, route, and BLAKE3 hash.
 
 ```sh
-disrobe serve                              # HTTP on 127.0.0.1:7373
-disrobe serve --bind 0.0.0.0:7373          # HTTP on all interfaces (emits a warning banner)
-disrobe serve --grpc                       # HTTP on :7373, gRPC on :7374
-disrobe serve --stdio                      # LSP over stdio
-disrobe serve --mcp                        # MCP companion over stdio (rmcp)
+disrobe serve
+disrobe serve --grpc
+disrobe serve --stdio
+disrobe serve --mcp
 ```
 
 ## Flags

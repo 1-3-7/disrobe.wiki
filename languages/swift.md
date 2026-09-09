@@ -100,4 +100,4 @@ The chain refuses a split cache when it has no path to compute sibling names fro
 - The chain handles a cache of at most 256 images. A cache above that count is refused whole, and the error points at `disrobe macho dyldcache`, which carries the limits above.
 - One rebuilt image is capped at 512 MiB, one whole-cache run at 1 GiB, and one cache family at 12 GiB across its files. A cache that needs more than a cap is refused rather than truncated.
 - A recovered image is unsigned. `disrobe` clears the `LC_CODE_SIGNATURE` offset and size whenever it rebuilds `__LINKEDIT`.
-- FairPlay-encrypted regions (App Store DRM) are reported detect-only via `LC_ENCRYPTION_INFO`: the decryption key is not present in the binary, so class-dump of those regions is an information-theoretic wall.
+- FairPlay-encrypted regions (App Store DRM) are reported detect-only via `LC_ENCRYPTION_INFO`. Without the decryption key, the pass cannot recover class metadata from those encrypted regions.

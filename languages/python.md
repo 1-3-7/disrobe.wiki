@@ -2,14 +2,14 @@
 
 `disrobe` disassembles and decompiles Python bytecode across CPython 1.0-3.15 and the alternative runtimes, peels source-level obfuscators, and unwraps freezers and protectors back to `.pyc`.
 
-Python is `disrobe`'s most contested and most developed ecosystem. It ships an **in-house Rust decompiler** as the product, never a wrapper around pycdc, pylingual, decompyle3, or uncompyle6. Those tools are benchmark competitors, not selectable fallbacks in the shipped Python decompile command.
+The Python decompiler is implemented in Rust. The command uses this engine; pycdc, PyLingual, decompyle3, and uncompyle6 appear in comparison benchmarks.
 
 ## At a glance
 
 | Layer | Coverage |
 |---|---|
 | Bytecode disassembly | CPython 1.0-3.15, PyPy, MicroPython `.mpy` v0-v6, Jython, IronPython, Brython |
-| Decompilation | In-house engine across CPython 1.0-3.15 with per-version opcode dispatch; <!-- m:py_stdlib_full_pct -->95.09%<!-- /m --> per-code-object recompile-equivalence on the full CPython 3.14 stdlib (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m -->), <!-- m:py_stdlib_pinned_pct -->96.53%<!-- /m --> on the pinned 200-module corpus (<!-- m:py_stdlib_pinned_count -->6068 of 6286<!-- /m -->, above a 96.51% floor a committed CI gate enforces on tag and scheduled runs), and the legacy 1.0-3.7 band asserts a floor, enforced on the same runs, of <!-- m:py_legacy_count -->150 of 191<!-- /m --> proven-correct (<!-- m:py_legacy_local_count -->166 of 191<!-- /m --> measured locally with the period interpreter zoo: 67 by recompile-equivalence, 99 by structural token-match) |
+| Decompilation | CPython 1.0-3.15 with per-version opcode dispatch. Normalized opcode-structure agreement on CPython 3.14.5: <!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m --> code objects in a fixed core population; <!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m --> in its pinned 200-module subset. See the measurement definition below. |
 | Modern constructs | `match`, walrus, f-strings and PEP 750 t-strings, exception groups, PEP 695/696/709 |
 | Control flow | try/except/else and try/finally structured from the exception-table forest, with-statement folding, multi-exit `while True` and `while COND` loops, conditional (ternary) expressions, and chained comparisons in conditions, each recompile-checked |
 | Freezers | PyInstaller 2.x-6.20+, Nuitka, cx_Freeze, py2exe, shiv, pex, PyOxidizer (experimental, unvalidated), Briefcase, SourceDefender |
@@ -76,17 +76,24 @@ disrobe auto suspect.exe --out recovered/    # PyInstaller -> PyArmor -> .pyc de
 
 ### How the in-house engine works
 
-1. **Frame-tree pre-pass.** Before walking instructions, the engine reconstructs the nested source-construct tree from the 3.11+ exception table. This eliminates the single-pass stack-walker desync that causes other decompilers to mis-nest try/except and with-blocks.
-2. **Provably-inert normalizations.** Twelve normalizations (padding, super-instruction fusion, constant-pool ordering, and more) run before the round-trip check, each gated by an adversarial test proving it masks no real bug.
-3. **Round-trip metric.** Every emitted file is recompiled on the matching interpreter and compared opcode-for-opcode against the original. `PERFECT` is byte-identical; `SEMANTIC` is the same program with a different layout; `CODE_DIFF` flags a real bug that is fixed before ship. The normalizer preserves jump-condition polarity rather than collapsing all jumps, so an inverted condition reads as a `CODE_DIFF` instead of passing silently.
+The engine reconstructs nested source constructs from the CPython 3.11+ exception table before walking instructions. Its round-trip checker recompiles recovered source when a matching interpreter is available, then compares the resulting code objects. Reports distinguish exact matches, normalized matches, code differences, compilation failures, and an unavailable interpreter. A normalized match is evidence about the compared representation, not a proof of identical behavior.
 
-### Measured equivalence
+### Measured opcode structure
 
-The per-code-object figure is measured against an independent oracle, not the tool's own output: each recovered module is recompiled on CPython 3.14.5 and its code objects are diffed against the originals. The full stdlib measurement is **<!-- m:py_stdlib_full_pct -->95.09%<!-- /m -->** (<!-- m:py_stdlib_full_count -->17378 of 18276<!-- /m --> code objects across <!-- m:py_stdlib_full_modules -->574<!-- /m --> modules), and the gate that walks that whole population, `full_stdlib_recompile_gate.rs`, is marked `#[ignore]`: no workflow runs it, so this figure comes from a local run and CI re-derives only a 115-module slice of it, which carries its own floors. On the pinned 200-module corpus (6286 code objects) the rate is **<!-- m:py_stdlib_pinned_pct -->96.53%<!-- /m -->** (<!-- m:py_stdlib_pinned_count -->6068 of 6286<!-- /m -->), above the 96.51% floor a committed CI gate enforces on tag and scheduled runs (`arbitrary_recompile_gate.rs`). uncompyle6 stops near 3.8 and decompyle3 near 3.9; the ML-based decompilers self-flag benchmark contamination, and there is no model here to contaminate.
+The benchmark compiles each original module and its recovered source with CPython 3.14.5 at optimization level zero. It compares normalized opcode streams and three argument-count fields for each original code object. Normalization removes or merges selected instructions and omits jump targets and most operands. The comparison excludes `__annotate__` code objects and does not penalize additional recovered code objects. These results measure opcode structure, not bytecode identity or program equivalence.
+
+The fixed core population contains <!-- m:py_stdlib_full_modules -->574<!-- /m --> modules and excludes `idlelib` and `turtledemo`: **<!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m -->** code objects agree, or **<!-- m:py_stdlib_full_pct -->95.18%<!-- /m -->**. Its pinned 200-module subset yields **<!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m -->** (**<!-- m:py_stdlib_pinned_pct -->96.67%<!-- /m -->**). The committed module lists define both populations.
+
+`full_stdlib_recompile_gate.rs` measures the 574-module population on explicit invocation. CI runs a 115-module subset and runs the 200-module gate on tags and scheduled builds, with a 96.67% regression threshold for the latter.
+
+The [recorded run](https://github.com/1-3-7/disrobe/blob/main/evidence/results/measured/python-stdlib-full.json)
+includes the executable and interpreter hashes, comparison rules, exact counts, and reproduction
+command. Its [unmatched objects](https://github.com/1-3-7/disrobe/blob/main/evidence/results/measured/python-stdlib-full.nonmatching.tsv)
+identify all 880 code differences, missing objects, and collisions by module, qualified name, and occurrence.
 
 ### Per-interpreter bands
 
-Each band compiles the same pinned module list on its own interpreter, then recompiles the recovered source on that same interpreter. A pinned module an interpreter does not ship is not measured, so the denominators differ and the rates do not rank the bands against each other. Every rate below is cut from the fraction beside it.
+Each band uses the same normalized opcode-structure comparison and pinned module list, compiling both sources on the listed interpreter. Modules absent from that interpreter are excluded. The different denominators prevent a direct ranking between bands.
 
 | Band | Interpreter | Recovered | Rate | Modules | Enforced on |
 |---|---|---|---|---|---|
@@ -94,15 +101,15 @@ Each band compiles the same pinned module list on its own interpreter, then reco
 | 3.11 | CPython <!-- m:py_band_311_interpreter -->3.11.15<!-- /m --> | <!-- m:py_band_311_frac -->5433 / 5638<!-- /m --> code objects | <!-- m:py_band_311_rate -->96.36%<!-- /m --> | <!-- m:py_band_311_modules -->172<!-- /m --> | tag, schedule |
 | 3.12 | CPython <!-- m:py_band_312_interpreter -->3.12.13<!-- /m --> | <!-- m:py_band_312_frac -->5408 / 5659<!-- /m --> code objects | <!-- m:py_band_312_rate -->95.56%<!-- /m --> | <!-- m:py_band_312_modules -->177<!-- /m --> | tag, schedule |
 | 3.13 | CPython <!-- m:py_band_313_interpreter -->3.13.14<!-- /m --> | <!-- m:py_band_313_frac -->5721 / 5966<!-- /m --> code objects | <!-- m:py_band_313_rate -->95.89%<!-- /m --> | <!-- m:py_band_313_modules -->190<!-- /m --> | tag, schedule |
-| 3.14 | CPython <!-- m:py_band_314_interpreter -->3.14.5<!-- /m --> | <!-- m:py_band_314_frac -->6068 / 6286<!-- /m --> code objects | <!-- m:py_band_314_rate -->96.53%<!-- /m --> | <!-- m:py_band_314_modules -->200<!-- /m --> | no band gate, mirrored |
+| 3.14 | CPython <!-- m:py_band_314_interpreter -->3.14.5<!-- /m --> | <!-- m:py_band_314_frac -->6077 / 6286<!-- /m --> code objects | <!-- m:py_band_314_rate -->96.67%<!-- /m --> | <!-- m:py_band_314_modules -->200<!-- /m --> | no band gate, mirrored |
 | 3.15 | CPython <!-- m:py_band_315_interpreter -->3.15.0b4<!-- /m --> | <!-- m:py_band_315_frac -->6217 / 6480<!-- /m --> code objects | <!-- m:py_band_315_rate -->95.94%<!-- /m --> | <!-- m:py_band_315_modules -->199<!-- /m --> | tag, schedule |
-| 1.0 to 3.7 | period interpreter zoo | <!-- m:py_legacy_frac -->150 / 191<!-- /m --> fixtures | floor, not a measured rate | not applicable | tag, schedule |
+| 1.0 to 3.7 | matching legacy interpreter when available | <!-- m:py_legacy_frac -->150 / 191<!-- /m --> fixtures | floor, not a measured rate | not applicable | tag, schedule |
 
 Every figure in the table renders from `xtask/data/recovery.json`, so moving a bar without regenerating the page fails `cargo run -p xtask -- regen --check`.
 
 The last column names the CI triggers that run each row. A push to `main` runs the 3.10 band, the smallest population, which keeps the push route inside its time budget. A tag build and the weekly scheduled build run every row that has a band gate. The 3.10 and 3.15 jobs mark their interpreter mandatory, so a runner that cannot provide it fails the job instead of reporting a pass over nothing.
 
-Two rows read differently from the rest. No workflow measures a 3.14 band, and `xtask/src/facts.rs` records that bar as unpinned. The row re-plots the 200-module pinned corpus measurement, `regen --check` holds the two bars equal on every run, and `arbitrary_recompile_gate.rs` measures the bar it mirrors on tag and scheduled runs. The legacy row counts fixtures rather than code objects, and its fraction is the floor `legacy_recompile.rs` asserts rather than a measured rate, so it carries no rate.
+Two rows read differently from the rest. The 3.14 row reports the pinned 200-module subset of the accepted 574-module measurement; both use the same source hashes and comparison rules. The legacy row counts fixtures rather than code objects, and its fraction is the floor `legacy_recompile.rs` asserts rather than a measured rate, so it carries no rate.
 
 ### Cython compiled extensions
 
@@ -113,5 +120,5 @@ Recovery is graded against real compiled Cython fixtures (unstripped, stripped, 
 ## Limits
 
 - A Cython module's Python source is gone once compiled. Only the import surface described above is recoverable, not the `.pyx` bodies.
-- The legacy 1.0-3.7 band asserts a lower floor on tag and scheduled runs than the count measured locally, because the period interpreter zoo the local run uses is not present in CI. Of that local count, 67 are proven by recompile-equivalence and 99 by structural token-match.
+- The legacy 1.0-3.7 gate requires at least 150 of 191 committed fixtures. It uses bytecode recompilation when a matching interpreter is available and structural token comparison otherwise.
 - PyArmor v6/v7 may need the opt-in dynamic-hook fallback, which executes the sample. The manifest-named v8/v9 default-trial result is a pure-static structural decoding check only; it does not establish recovery for other variants.

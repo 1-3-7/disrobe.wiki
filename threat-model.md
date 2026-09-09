@@ -2,27 +2,18 @@
 
 This page is the explicit trust-boundary analysis for `disrobe`. It states what the tool treats as untrusted, where the boundaries are drawn, what each boundary defends against, and what is deliberately out of scope. It complements the operational [Security policy](security) and the [Forensics and malware-safety posture](forensics-safety): the security policy says *how to report* a problem and *what is in scope for a report*; this page says *what the design assumes an attacker can do and where the walls are*.
 
-The single load-bearing assumption is this: **the input is hostile.** `disrobe` exists to parse protector output, packed executables, obfuscated bytecode, and exotic encoders. Every byte of every sample is treated as attacker-controlled. The analyst running `disrobe` is trusted; the artifact they point it at is not.
+Disrobe treats every input byte as attacker-controlled. The analyst is trusted to select the input and analysis boundary; parsing packed executables, protected code, or obfuscated bytecode must stay within that boundary.
 
 ## Trust boundaries at a glance
 
-```text
-   ┌─────────────────────────── trusted ───────────────────────────┐
-   │  analyst, host filesystem, disrobe binary, configuration       │
-   └───────────────▲───────────────────────────────▲───────────────┘
-                   │ B1                             │ B2
-   ┌───────────────┴───────────────┐   ┌────────────┴───────────────┐
-   │  untrusted sample bytes       │   │  untrusted .dr envelope     │
-   │  (file / bytes_b64 / stdin)   │   │  (cache hit, peer-supplied) │
-   └───────────────────────────────┘   └────────────────────────────┘
-                   │ B3                             │ B4
-   ┌───────────────┴───────────────┐   ┌────────────┴───────────────┐
-   │  network surface              │   │  subprocess backends +      │
-   │  (serve: HTTP / gRPC / LSP)   │   │  optional sample execution  │
-   └───────────────────────────────┘   └────────────────────────────┘
-```
+| Boundary | Untrusted input |
+|---|---|
+| Sample parsing | File bytes, inline bytes, or stdin |
+| Envelope decoding | Cached or peer-supplied `.dr` artifacts |
+| Daemon requests | Requests over an enabled server transport |
+| Backend execution | External tools and separately authorized sample execution |
 
-There are four boundaries. Boundary 1 (sample bytes) and Boundary 2 (envelope bytes) are always present. Boundary 3 (network) is present only when `disrobe serve` is running. Boundary 4 (subprocess and dynamic execution) is present only when an explicit opt-in flag is passed.
+The four boundaries apply according to the selected command: sample parsing, envelope decoding, daemon requests, and subprocesses or dynamic execution. Network collection also occurs through `disrobe prowl`. External backends can run under a command's default `auto` selection policy; execution of a sample's own logic requires the separate dynamic opt-in described below.
 
 ## Boundary 1: untrusted sample bytes
 
@@ -39,13 +30,13 @@ There are four boundaries. Boundary 1 (sample bytes) and Boundary 2 (envelope by
 | Path traversal (zip-slip and kin) | Every container extraction path routes through `sanitize_entry_path` and siblings before any write. | `crates/disrobe-binfmt/src/quota.rs` |
 | Container-recursion bombs | Recursion-depth cap plus content-hash cycle detection in the chain runner (default depth 8). | chain runner |
 | Malformed-length-field bombs | Length fields are validated against remaining buffer length before allocation; no length field is trusted to size an allocation. | binfmt + envelope decoder |
-| Signature defeat (scrambled magic, renamed sections, corrupted markers) | Detection falls back from magic to self-consistent internal structure, which an adversary cannot break without breaking the file's own functionality. | `crates/disrobe-binfmt/src/structural.rs` |
+| Signature defeat (scrambled magic, renamed sections, corrupted markers) | Detection falls back from magic to validated internal structure for supported formats. | `crates/disrobe-binfmt/src/structural.rs` |
 
 The envelope decoder and the container layer are the two most-exposed parsing surfaces and are fuzzed.
 
 ### Signature defeat and header scrambling
 
-A common evasion against signature-based detectors and unpackers is to scramble the parts a fast scanner keys on: flip the `MZ` of a PE, zero the `\x7fELF` of an ELF, mangle the Mach-O / DEX / class-file / wasm magic, rename `UPX0`/`UPX1` and corrupt the `UPX!` marker. These edits defeat a tool that identifies a format by a leading magic byte or a section name, but they do not change what the file actually is: the loader, the OS, or the runtime still has to find the real structure to execute it, so the structure is the one thing the adversary cannot remove.
+A damaged magic value or renamed section can prevent a signature-based detector from identifying a format. When the internal tables remain coherent, Disrobe can recognize supported damaged headers and attempt static recovery.
 
 `disrobe` identifies a format by magic on the fast path, then falls back to structural validation when the magic is absent or wrong. The fallback parses far enough into the format's own header tables to confirm they refer to one another consistently, which keeps false positives low (a loose pattern match would not satisfy a full cross-referenced walk):
 
@@ -74,9 +65,9 @@ The decoder lives in `crates/disrobe-ir/src/envelope.rs` and is fuzzed against e
 
 ## Boundary 3: the network surface (`disrobe serve`)
 
-When the daemon runs, HTTP, gRPC, and LSP-over-stdio each cross a trust boundary. The governing rule is that **the server never opens a file based on a client-controlled string.**
+HTTP, gRPC, LSP, WebSocket, and MCP requests cross a client trust boundary. Analysis methods take inline bytes; MCP workspace methods have a separate, bounded filesystem contract.
 
-- HTTP, gRPC, and the LSP `disrobe/analyze` method accept `bytes_b64` **only**, never a path. There is no client-reachable code path that turns a request field into a filesystem read.
+- Analysis requests accept inline sample bytes rather than a sample path. MCP `annot` resolves a target beneath the current workspace before reading it and writing a sidecar; `rename` reads and writes the fixed `.disrobe/notes/renames.json` file. See the [daemon security posture](cli/serve#security-posture).
 - All request bodies reject unknown fields via `#[serde(deny_unknown_fields)]`, closing field-smuggling and forward-compat-confusion attacks.
 - A non-loopback HTTP bind emits a `tracing::warn!` banner at startup, so an operator who exposes the daemon beyond localhost is told so explicitly.
 
@@ -108,26 +99,25 @@ The default-static stance is a *design invariant*, not a configuration default t
 
 ## Plugin and WASM isolation
 
-Where `disrobe` loads analysis logic as data rather than as native code, that logic runs sandboxed: WASM-hosted analysis executes inside a `wasmparser`-validated, memory-bounded interpreter with no ambient filesystem or network capability, so a malicious or malformed module can consume bounded compute and nothing more. This keeps the extensibility surface from becoming a fresh native-code execution boundary.
+The [signed plugin host](cli/plugin) executes WebAssembly components in Wasmtime with fuel metering, a wall-clock deadline, and a linear-memory cap. Its component linker supplies no ambient filesystem or network imports. These limits constrain guest execution; they do not establish the correctness of a plugin's analysis output.
 
 ## Supply chain
 
 The integrity of the *binary the analyst runs* is its own boundary:
 
-- **No untrusted bytecode in the public corpus.** The repository does not ship third-party copyrighted obfuscated bytecode; fixtures are either self-generated by `corpus/generate.{sh,ps1}` or referenced by BLAKE3 hash only. Every shipped fixture is pinned by hash in `corpus/native/packers/MANIFEST.toml` and sibling registries, and tests verify byte-identity before the parser ever sees the bytes.
-- **Signed releases.** Release artifacts are signed with cosign keyless OIDC, and every cosign signature is recorded in the Rekor public transparency log. Verification commands are in the [Security policy](security).
-- **Dependency hygiene.** `cargo deny` (advisories / bans / licenses / sources) runs on every push and weekly; `cargo audit` runs weekly. The clippy gate (`-D warnings`) is required for every commit on `main`.
-- **History hygiene.** CI runs on every push, and the local verification chain (clippy `-D warnings`, fmt, tests, `cargo deny`) is the enforced pre-push gate; commit authorship uses the GitHub noreply form so personal email never enters history.
+- **Fixture provenance.** The native packer manifest at `corpus/native/packers/MANIFEST.toml` distinguishes committed inputs from local and unavailable inputs and records their acquisition recipes. Fixture bytes remain untrusted.
+- **Artifact signing.** The release workflow signs archives and software bills of materials with cosign. Verification commands are in the [Security policy](security).
+- **Dependency checks.** CI runs `cargo deny` for dependency advisories, bans, licenses, and sources, alongside warnings-denied Clippy. The checks are defined under `.github/workflows/`.
 
 ## Explicitly out of scope
 
 The threat model deliberately does **not** defend against:
 
 - **Decompilation-output correctness on adversarial bytecode.** `disrobe` will sometimes emit wrong source for hostile input; the round-trip metric exists to flag this. A non-byte-perfect decompile is correctness work, not a security boundary.
-- **Compute exhaustion via *legitimate* input.** Decompiling a 66 MiB Hermes bundle is genuinely expensive; a slow-but-bounded decompile of real input is not a vulnerability. (Adversarial *amplification*, a tiny input that forces unbounded work, *is* in scope under Boundary 1.)
+- **Expensive inputs within resource limits.** A 66 MiB Hermes bundle can take substantial time to decompile. Bounded work proportional to input complexity falls outside this threat model. Small inputs that trigger unbounded work remain in scope under Boundary 1.
 - **Vulnerabilities inside wrapped third-party tools.** Ghidra, jadx, CFR, and friends have their own security channels; we forward where we can identify the upstream.
 - **Trusting the analyst.** `disrobe` assumes the operator is authorized and acting in good faith; paths that expose `--i-have-authorization` require that assertion, but the tool does not, and cannot, adjudicate authorization.
 
 ## Reporting
 
-If you find a way to cross a boundary that this model claims is sealed (make a default path execute a sample, escape a container, accept a hash-mismatched envelope, or make the daemon read a file from a client string), that is a security issue. Report it privately, never as a public issue. See the [Security policy](security).
+If you find a way to make a default path execute a sample, escape a container or MCP workspace boundary, accept a hash-mismatched envelope, or make an inline-byte analysis method read a client-selected path, report it privately through the [Security policy](security).

@@ -1,6 +1,6 @@
 # Quickstart
 
-The fastest path is `disrobe auto`: hand it a file and it fingerprints the input, then chains the right passes end to end.
+Start with `disrobe auto`. It identifies the input and selects a recovery chain from the available passes.
 
 ## Auto-detect and chain
 
@@ -76,13 +76,17 @@ disrobe scan firmware.bin --sarif > findings.sarif
 
 ## Inspecting a run
 
-After any chain or pass, inspect what landed:
+After a chain run, inspect its recovery report:
 
 ```sh
-disrobe status                    # per-stage artifact counts, sizes, manifests in ./out/
-disrobe context --out recovered/  # per-pass status, confidence tiers, verdict, provenance
-disrobe envelope inspect out/final/module.dr
-disrobe verify out/final/module.dr
+disrobe context --out recovered/
+```
+
+If you created or received a `.dr` envelope, inspect its metadata and verify its integrity separately:
+
+```sh
+disrobe envelope inspect module.dr
+disrobe verify module.dr
 ```
 
 ## Generating a metadata sidecar

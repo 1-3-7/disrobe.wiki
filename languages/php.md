@@ -59,7 +59,7 @@ php extract: OK
 
 ## Coverage and fidelity
 
-The commercial PHP encoder market has no maintained FOSS competition offline. Every recovery carries an explicit stage in its manifest: `EvalChainPeeled`, `OpArrayDecompiled`, `StructuralOnly`, or `PlainSource`, so a caller can tell a fully peeled payload from an envelope parse.
+Every recovery carries an explicit stage in its manifest: `EvalChainPeeled`, `OpArrayDecompiled`, `StructuralOnly`, or `PlainSource`, so a caller can tell a fully peeled payload from an envelope parse.
 
 ## Limits
 

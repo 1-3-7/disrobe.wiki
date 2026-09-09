@@ -1,6 +1,6 @@
 # Shell / PowerShell
 
-`disrobe` deobfuscates PowerShell, Bash, Batch, VBScript, and VBA. It reverses every major PowerShell obfuscator family and Bashfuscator, recovers VBA source from Office documents, decompiles VBA p-code with stomp detection, recovers Excel 4.0 (XLM) macro formulas, and analyzes PDF maldocs.
+`disrobe` deobfuscates supported PowerShell, Bash, Batch, VBScript, and VBA patterns. Its recovery paths cover the families listed below, VBA source from Office documents, VBA p-code with stomp detection, Excel 4.0 (XLM) macro formulas, and PDF maldoc analysis.
 
 ## At a glance
 
@@ -47,7 +47,9 @@ shell deob: OK
 
 From a `.docm` / `.xlsm` / `.bin` Office container, `disrobe` parses the `dir` stream (MS-OVBA), maps each module to its stream and `TextOffset`, and MS-OVBA-decompresses the `CompressedSourceCode` at that offset to emit the original `.bas` / `.cls` text per module (multi-chunk compression and CopyToken bit-count edges handled). Validated against real Word and Excel documents authored via COM, byte-for-byte against the known module text.
 
-The p-code path lifts a 264-opcode table across VBA3 / VBA5 / VBA6 / VBA7 (32-bit and 64-bit) with identifier resolution. The disassembly is graded for exact-or-explained instruction parity against real `pcodedmp` dumps. Explained differences are limited to four pinned classes of `pcodedmp` 1.2.6 defects: a shifted identifier-table index, an unresolved object name, a truncated declaration parameter chain, or a missing user-defined type name. The step above it, rebuilding VBA source from that p-code, is graded separately by comparing the recovered text line by line and in order against the authored `.bas`, keeping every operator and operand order: it recovers 100% of authored lines on both committed modules, 71 of 71 on SourceProbe and 552 of 552 on the wider EdgeCases. That is measured on two modules, not a claim about every VBA project, and the comparison is pinned so a regression fails rather than being printed. VBA-stomping detection runs a p-code-vs-source classifier that flags modules whose compiled p-code diverges from the stored source and recovers the stomped behavior from the p-code.
+The p-code decoder covers a 264-opcode table across VBA3, VBA5, VBA6, and VBA7 in 32-bit and 64-bit forms, with identifier resolution. Tests compare its disassembly with `pcodedmp` dumps. Accepted differences are limited to four pinned classes of `pcodedmp` 1.2.6 defects: a shifted identifier-table index, an unresolved object name, a truncated declaration parameter chain, and a missing user-defined type name.
+
+Source recovery has a separate comparison against the authored `.bas` files, preserving line order, operators, and operand order. The two committed modules recover 71 of 71 lines for SourceProbe and 552 of 552 for EdgeCases. These counts are enforced by regression tests. VBA-stomping detection compares compiled p-code with stored source, flags divergence, and recovers the compiled behavior from p-code.
 
 ### Excel 4.0 (XLM) macros
 
@@ -79,4 +81,4 @@ Of the four committed workbooks, `real_xlm_excel16.xls` and `real_xlm_ptgspread.
 
 Two limits remain. Specification-assembled fixtures still cover shapes Excel will not author, and for those the same reading of the specification produces both the bytes and the expectation, so they catch a decoder that contradicts the specification but not a misreading shared by both sides. Breadth over arbitrary real-world workbooks is not graded, because the Excel-authored coverage comes from one producer version.
 
-The VBA source-from-p-code line figure is measured on two committed modules, as stated above, not on every VBA project. A Ptg token the XLM decoder does not recognize is emitted as an explicit unknown marker rather than a fabricated formula.
+The VBA line-recovery measurement covers the two committed modules described above. Unrecognized XLM Ptg tokens appear as explicit unknown markers in the recovered formula.

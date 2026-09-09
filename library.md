@@ -1,6 +1,6 @@
 # Use it as a library
 
-`disrobe` embeds as well as it runs from a shell. The CLI integrates the same crates exposed to library consumers. There are three primary entry points: the Rust crates, the Python bindings, and the daemon.
+Use Disrobe through its Rust crates, Python bindings, or service protocols. The CLI and bindings share the same Rust implementations.
 
 ## Rust
 
@@ -28,29 +28,27 @@ disrobe-ir = "0.10"
 disrobe-pass-py-decompile = "0.10"
 ```
 
-Each pass implements the shared `Pass` trait: it exposes a `Detector` that scores how confidently it recognizes an input, and a `run` method that takes an `Artifact` at one rung and returns an `Artifact` one or more rungs higher. Driving a pass directly looks like this (illustrative):
+For a runnable example, inspect a WebAssembly module and emit WAT directly through the Rust API:
 
-```rust,ignore
-use disrobe_core::pass::Pass;
-use disrobe_core::{Artifact, Rung};
-use disrobe_pass_py_decompile::chain_detector::PY_DECOMPILE_PASS;
-
-fn recover(pyc: Vec<u8>, root: [u8; 32]) -> disrobe_core::Result<Artifact> {
-    let input: Artifact = Artifact::new(Rung::Raw, pyc, root);
-    let recovered: Artifact = PY_DECOMPILE_PASS.run(&input)?;
-    let surface: &[u8] = recovered.envelope.as_slice();
-    println!("rung={:?} bytes={}", recovered.rung, surface.len());
-    Ok(recovered)
-}
+```sh
+cargo run --locked -p disrobe-pass-wasm-deob --example inspect_module -- playground/public/samples/add.wasm
 ```
 
-The Python decompiler additionally exposes `roundtrip_native`, which recompiles recovered source on the matching interpreter and returns a `RoundtripOutcome` carrying the `PERFECT`/`SEMANTIC`/`CODE_DIFF` verdict, so the same recompile-equivalence check the CI gate runs is available in-process.
+The [example source](https://github.com/1-3-7/disrobe/blob/main/crates/disrobe-pass-wasm-deob/examples/inspect_module.rs) reads at most 16 MiB, calls `analyze_module` and `lift_module_faithful_wat`, then prints the function inventory and recovered text. It does not execute the module.
+
+For the bundled `add.wasm`, it reports one function, no imports, and the `add` export.
+The [captured output](https://github.com/1-3-7/disrobe/blob/main/docs/demo/rust-library.json)
+includes the emitted WAT and hashes of the fixture, example source, and executable.
+
+Chain passes implement the shared `Pass` trait. Each exposes a `Detector` and a `run` method that transforms an `Artifact` into a new artifact. Enable the pass crate's `chain` feature when using this interface.
+
+The Python decompiler exposes `roundtrip_native`, which recompiles recovered source on the matching interpreter and returns a `RoundtripOutcome` with a `PERFECT`, `SEMANTIC` or `CODE_DIFF` verdict. Its Rust comparison retains operands and jump targets. The published stdlib measurement uses separate [normalized opcode-structure rules](languages/python#measured-opcode-structure).
 
 Because every chain pass speaks the same `Artifact` dialect, `PassRegistry` can re-detect the current bytes after each stage and select the highest-confidence, highest-precedence verdict without a per-pair compatibility table. The registry contains only the passes compiled and registered by the caller. The standard CLI uses `disrobe-passes` as its assembly point; `disrobe passes` shows what that build exposes to `auto`. The shape of the `Pass` trait and the selection mechanism is in [Passes and pass selection](passes#pass-selection).
 
 ## Python
 
-`import disrobe` is a pyo3 `abi3` module (Python 3.9+, shipping a full `.pyi` and `py.typed`), built with `maturin` from `crates/disrobe-python`. Bytes in, concrete typed report objects out, deterministic, and the bindings never touch the filesystem so the caller owns all I/O.
+`import disrobe` loads a pyo3 `abi3` module for Python 3.9+, built with `maturin` from `crates/disrobe-python`. It includes a `.pyi` stub and `py.typed` marker. Analysis functions accept bytes and return typed reports. Most analysis functions leave file I/O to the caller. Container extraction and an explicitly selected Flutter engine-symbol cache write to caller-supplied directories.
 
 ```python
 import disrobe
@@ -79,4 +77,4 @@ The surface spans `auto`, typed entry points for every major ecosystem, a generi
 
 ## Daemon
 
-`disrobe serve` speaks HTTP, gRPC, and LSP, taking base64 bytes and returning structured JSON, so any language can drive it over a socket. `disrobe serve --mcp` exposes the same operations as Model Context Protocol tools for automation clients. The wire surface is documented in [The daemon](cli/serve).
+`disrobe serve` exposes HTTP and gRPC endpoints. `disrobe serve --stdio` provides LSP over standard input and output, and `disrobe serve --mcp` exposes MCP tools. Their operation sets differ; see the [service reference](cli/serve) and [MCP tool list](integrations/mcp).

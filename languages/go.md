@@ -71,5 +71,5 @@ The pass is validated against a go1.26.3 fixture, and the test suite gates type-
 ## Limits
 
 - The deliverable is symbols, types, and embedded data, not source bodies.
-- garble's hashed user identifiers stay walled. garble hashes them with a keyed HMAC-SHA256 over a build seed that is not in the binary, so the original names are information-theoretically gone and are reported as a `name_recovery_wall` rather than guessed at. Standard-library names survive in `pclntab` and are recovered.
+- garble's hashed user identifiers are reported as a `name_recovery_wall` when the required build seed or name mapping is unavailable. The pass does not infer original names from the hashes. Surviving standard-library names in `pclntab` are recovered.
 - The remaining limits on literal recovery are concrete: missing bytes, runtime-only key material, unsupported architectures, exhausted budgets, or ambiguous short plaintext.

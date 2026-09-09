@@ -21,7 +21,17 @@ The embedded-map decoder handles uncompressed entries plus Brotli, zstd, and gzi
 
 Recovered paths pass through the same path sanitizer used by the container layer. A single leading `/` on a non-empty key is treated as bundle-root-relative. Traversal components, UNC paths, drive prefixes, and other escaping names fail instead of writing outside `--out`.
 
-## Packages and auto reachability
+## Automatic recovery and packages
+
+`disrobe auto` detects supported webview layouts and writes their frontend assets
+under `extracted/`. Electron and Tauri use `webview.carve`; JavaScript and
+WebAssembly children can continue through their respective analysis passes.
+With Go support enabled, Wails uses `go.classify`, retaining both Go analysis
+metadata and the frontend under `extracted/embed/frontend/dist/`.
+
+```sh
+disrobe auto desktop.exe --out recovered/
+```
 
 `webview` accepts one file. If the application image is still inside an archive, installer, disk image, or application bundle, extract that container first and pass the recovered executable to `webview`:
 
@@ -30,11 +40,18 @@ disrobe extract desktop-package.bin --out package/
 disrobe webview package/path/to/application.exe --out frontend/
 ```
 
-The standard CLI exposes webview recovery as a direct command. Its `chain` feature does not enable `webview.carve`, so `disrobe auto` does not list that pass in the standard build. Confirm the binary's auto surface with `disrobe passes`.
+The standard CLI enables this route through its `chain` feature. `disrobe passes`
+lists the routes included in a custom build.
 
 ## Evidence and limits
 
-Committed Tauri v1, Tauri v2, and Wails v2 builds are compared against their complete source asset trees in `crates/disrobe-pass-webview/tests/real_toolchain.rs`. The gate compares both the full path set and every file's bytes, so a plausible subset cannot pass. Electron parsing has committed structural and CLI integration coverage; a conditional parity test also packs a source tree with the real `@electron/asar` CLI when that tool is available.
+Committed Tauri v1, Tauri v2, and Wails v2 builds are compared against their complete
+source asset trees in `crates/disrobe-pass-webview/tests/real_toolchain.rs` and
+`crates/disrobe-cli/tests/cli_webview_carve.rs`. These tests compare the full path
+set and every file's bytes through the library and automatic CLI routes. Electron
+CLI tests cover direct extraction and automatic recovery with one and four workers.
+The `electron_oracle` test also compares extraction with the real `@electron/asar`
+CLI.
 
 The graded host-format matrix covers PE32+, 32-bit and 64-bit ELF in both byte orders, thin Mach-O, and universal Mach-O. PE32 remains declared but unobserved; the shared 32-bit read path is graded on ELF32 in both byte orders. Real committed desktop builds cover the current Tauri and Wails layouts; constructed fixtures exercise the wider host and compression matrix.
 

@@ -1,18 +1,17 @@
 # Reading a result
 
-A run that recovers everything needs no interpretation. This page is for the other case: the chain stopped short, a body came back thin, or a pass declined to answer. Each section below is a symptom you can see in the output, what that symptom means, and the command to run next.
-
-Two things before the symptoms. `disrobe` does not emit a recovery it cannot justify from the input, so a stated refusal is a result rather than a failed run; the reasoning is in [refusal is a result](Home#refusal-is-a-result). And "did not recover" and "cannot be recovered" are different claims. The output distinguishes them, and most of the work of reading a result is telling which one you have.
+Use the run reports to inspect recovered artifacts, locate the stage that stopped, and choose the next command. A refusal records the unsupported condition or missing prerequisite. Its reason determines whether another pass, tool, or input can help.
 
 ## What a run leaves behind
 
-`disrobe auto` and `disrobe chain` write three documents into the output directory.
+`disrobe auto` and `disrobe chain` write four documents into the output directory.
 
 | File | Contents |
 |---|---|
 | `chain.json` | The executed topology, schema `disrobe.chain/v1`. One node per stage with its pass id, input and output BLAKE3, sizes, the detector pick that selected it, a per-stage verdict, optional registered string metadata, and an `error` string when a stage failed. |
 | `recovery.json` | The per-run report, schema `disrobe.recovery/v1`. Each stage's status and confidence tier, a tier histogram, and timings. |
 | `anti-analysis.json` | Anti-analysis techniques observed across the run. See [anti-analysis defeat](anti-analysis). |
+| `report.json` | The forensic summary rendered by [`disrobe report`](cli/report), including findings and their evidence. |
 
 Read `recovery.json` through `disrobe context` instead of by hand:
 
@@ -21,17 +20,17 @@ disrobe auto sample.bin --out ./out/sample --capture-stages
 disrobe context --out ./out/sample
 ```
 
-That prints the input identity, the overall chain verdict, the tier histogram, and one row per stage:
+The report prints the input identity, overall verdict, tier histogram, and stage rows. A run on the repository's `corpus/webview/tauri/wvfix.exe` fixture produced this excerpt:
 
 ```text
-disrobe context  (./out/sample)
   schema:    disrobe.recovery/v1
-  input:     sample.bin (257 bytes, blake3 b6d7bc82...)
-  verdict:   Complete
-  total_ms:  187
-  tiers:     exact=0 semantic=1 partial=0 skeleton=0 (total 1)
+  tool:      0.10.5
+  verdict:   FanOutPartial
+  total_ms:  468
+  tiers:     exact=0 semantic=1 partial=0 skeleton=11 (total 12)
   passes:
-    py.decompile                 recovered  semantic  0ms
+    webview.carve                advanced   skeleton  53ms
+    terminal                     incomplete skeleton  -
 ```
 
 `disrobe report ./out/sample` renders the same run as text, markdown, JSON, or a self-contained HTML page, and adds a recovery score, the artifact inventory, and the detect-only and skeleton caveats. See [run reports](cli/report).
@@ -158,7 +157,7 @@ That entry is the shape to look for. It states what did parse, what is absent, a
 
 Some refusals are scoped to your input and reopen with a wider one. A missing PyArmor runtime extension, a wrapper another obfuscator post-processed, a `.pyc` without its matching interpreter: supply the missing piece and the recovery proceeds.
 
-Others do not reopen. When the data is not in the artifact, no static tool recovers it, and nothing you can derive from that artifact changes the answer. Three shapes account for almost all of them: a key that exists only at run time, state that exists only in a live process, and a payload fetched from the network on execution. `disrobe` reports these as detect-only and names which shape applies, rather than emitting a body at a lower confidence tier. This is the case the whitepaper calls a wall, and [the catalog](catalog) marks it per family.
+Others do not reopen. When the data is not in the artifact, no static tool recovers it, and nothing you can derive from that artifact changes the answer. Three shapes account for almost all of them: a key that exists only at run time, state that exists only in a live process, and a payload fetched from the network on execution. `disrobe` reports these as detect-only and names which shape applies, rather than emitting a body at a lower confidence tier. [The catalog](catalog) marks these cases per family.
 
 The distinction is worth holding onto when you decide whether to keep pushing. A detect-only row with a named absent-data reason is a finished answer about that artifact. A stall, a cap, or a lifter gap is not.
 
@@ -177,7 +176,7 @@ The distinction is worth holding onto when you decide whether to keep pushing. A
 | `recompile-failed` | The emitted source did not compile. The captured stderr says why. |
 | `skipped` | The check was disabled with `--no-roundtrip`. |
 
-`no-interpreter` and `skipped` are the two to watch, because in both the source is unverified rather than verified-and-different. Install the interpreter the `interpreter:` line names, drop `--no-roundtrip`, and run it again.
+For `no-interpreter`, install the matching interpreter and rerun the command. For `skipped`, remove `--no-roundtrip` to enable the comparison. Neither status reports a comparison result.
 
 ## The emit you asked for is not there
 

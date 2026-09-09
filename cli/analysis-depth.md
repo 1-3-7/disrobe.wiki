@@ -150,7 +150,7 @@ The condition combines an anchored magic check (when a format was recognized) wi
 
 ### Provenance
 
-`disrobe` has no wall clock available to its analysis core, so the rule is **not** stamped with the current date automatically. Pass `--sha256` and `--date` to embed those values in the meta block; otherwise they are omitted rather than fabricated.
+Pass `--sha256` and `--date` to include those values in the rule's metadata. Both fields are omitted by default; the analysis core does not read the system clock.
 
 ### Self-verification
 

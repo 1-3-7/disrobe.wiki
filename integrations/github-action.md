@@ -1,6 +1,8 @@
 # GitHub Action
 
-`disrobe` ships a composite [GitHub Action](https://github.com/1-3-7/disrobe) that downloads the matching release binary, runs a scan over a path or glob, and uploads the result to GitHub code scanning as SARIF. It runs entirely in the runner shell (no Docker image, no build step) so it starts in seconds.
+`disrobe` ships a composite [GitHub Action](https://github.com/1-3-7/disrobe) that downloads the matching release binary, runs the selected command against one path, validates the emitted SARIF, and uploads that report to GitHub code scanning. It runs in the runner shell without a Docker image or source build.
+
+The [recorded local example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/github-action.json) runs the Action's `detect` and `auto` steps against the 69-byte WebAssembly fixture. It includes the emitted SARIF, step outputs and recovery grade. Reproduce it with [capture-action.mjs](https://github.com/1-3-7/disrobe/blob/main/docs/demo/capture-action.mjs).
 
 ## Quick start
 
@@ -14,7 +16,7 @@ on:
 
 permissions:
   contents: read
-  security-events: write   # required for the SARIF upload
+  security-events: write
 
 jobs:
   scan:
@@ -28,20 +30,21 @@ jobs:
           fail-on: failed
 ```
 
-The `security-events: write` permission is what lets the action publish SARIF to code scanning; without it the upload step is skipped by GitHub.
+The `security-events: write` permission lets the upload step publish SARIF to code scanning. A workflow without that permission must set `upload-sarif: false` or the upload step will fail.
 
 ## What it does
 
 1. Resolves the runner OS/arch to a release target triple (`x86_64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-pc-windows-msvc`, and the rest of the [release matrix](installation)).
 2. Downloads `disrobe-<version>-<target>.tar.zst` (or `.zip` on Windows) plus `SHA256SUMS` from this repository's Releases, and **verifies the archive against `SHA256SUMS` before extracting**. A checksum mismatch fails the step.
-3. Runs `disrobe <command> <path> <args> --sarif --out <out-dir>`, capturing the SARIF document.
-4. Uploads the SARIF to code scanning and the recovered-artifact directory as a workflow artifact.
+3. Runs `disrobe <command> <args> <path> --sarif --out <out-dir>`, capturing the SARIF document.
+4. Rejects a failed analyzer process or missing, malformed, or non-Disrobe SARIF output.
+5. Uploads validated SARIF to code scanning and the recovered-artifact directory as a workflow artifact.
 
 ## Inputs
 
 | Input | Default | Description |
 |---|---|---|
-| `path` | *(required)* | File, directory, or glob to analyze. Passed verbatim to the command. |
+| `path` | *(required)* | One file or directory path to analyze. Passed as one argument without shell expansion. |
 | `command` | `auto` | `disrobe` subcommand (`auto`, `scan`, `behavior`, ...). |
 | `args` | `""` | Extra arguments inserted after the command and before the path (for example `--max-depth 12`). |
 | `version` | action ref, then `latest` | Release tag to download (`v0.10.5`, `latest`). |
@@ -73,20 +76,22 @@ Pin a tag for reproducible CI:
 
 Leaving `version` unset downloads the release matching the action ref, falling back to the rolling `latest` release. Pin a tag in production so a new release cannot change your scan results silently.
 
-## Gating a pull request
+## Gating recovery failures
 
-Block a merge when a packed or obfuscated artifact slips into the tree:
+Fail the step when recovery is incomplete or fails:
 
 ```yaml
       - uses: 1-3-7/disrobe@v0.10.5
         with:
-          path: "build/**/*"
+          path: build/
           command: auto
           args: --max-depth 12
-          fail-on: failed
+          fail-on: incomplete
 ```
 
-`fail-on: failed` fails only when the chain itself errors; `fail-on: incomplete` is stricter and also fails when `disrobe` reports findings it could not fully resolve. The action reports what `disrobe` detects; it does not invent verdicts.
+`fail-on: failed` rejects failed recovery reports. `fail-on: incomplete` and `fail-on: any` also reject incomplete recovery reports. These thresholds grade the chain recovery verdict; a SARIF finding or a detected packed format does not by itself cross the threshold. Use code-scanning rules when a pull request must be blocked on selected findings. Analyzer execution errors and invalid SARIF always fail the Action, regardless of `fail-on`.
+
+When `fail-on` rejects a valid recovery report, the Action still uploads its validated SARIF before returning the failed result. Analyzer errors and invalid SARIF do not produce an upload path.
 
 ## Security posture
 

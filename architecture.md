@@ -1,20 +1,6 @@
 # Architecture overview
 
-`disrobe` is a workspace of focused Rust crates orchestrated by one CLI. Every recovery flows through the same shape: bytes in, a chain of **passes** that each transform the artifact up the **IR ladder**, an optional **`.dr` envelope** for content-addressed caching, and a final emit.
-
-For the full design rationale, including the determinism argument and the oracle-grading methodology, read the [architecture whitepaper](architecture/whitepaper).
-
-## The shape of a recovery
-
-```text
-                   ┌──────────────────────────────────────────────┐
-   input bytes ──> │  detect  ──>  pass 1  ──>  pass 2  ──>  ...  │ ──> recovered artifact
-                   └──────────────────────────────────────────────┘
-                          │           │            │
-                          │           │            └─ each pass: raw -> disasm -> mir -> hir -> surface
-                          │           └─ detector confidence + precedence pick what runs next
-                          └─ chain runner records chain.json + stage mirrors + recovery.json
-```
+`disrobe` is a workspace of focused Rust crates exposed through one CLI. Direct commands run a selected operation; `auto` composes registered **passes** by detecting each stage's output. The **IR ladder** describes available representations, and the optional **`.dr` envelope** stores an artifact with its integrity hash.
 
 ## Crate map
 
@@ -40,13 +26,13 @@ The workspace splits into shared cores and dedicated ecosystem or recovery-surfa
 
 ## The `Pass` trait
 
-Every chain pass implements one trait (`Pass` in `disrobe-core`, re-exported as `chain::detector::Pass`): it exposes a `Detector` that scores how confidently it recognizes an input, plus a `run` method that takes an `Artifact` at one rung and returns an `Artifact` one or more rungs higher. Because every chain pass speaks the same detector interface, the chain runner needs no per-pair compatibility table: it re-detects the current bytes after every stage and picks whichever registered pass returns the highest-confidence, highest-precedence verdict. This is what lets `PyInstaller -> PyArmor -> .pyc decompile` work as a single `disrobe auto` invocation rather than three hand-wired steps.
+Every chain pass implements one trait (`Pass` in `disrobe-core`, re-exported as `chain::detector::Pass`): it exposes an ID, a `Detector`, an output kind, and a `run` method that transforms an `Artifact`. The trait does not require adjacent rung transitions; unpackers can return another raw artifact. The chain runner re-detects the current bytes after each stage and selects a registered pass using detector confidence and precedence. This lets a supported `PyInstaller -> PyArmor -> .pyc decompile` input run through one `disrobe auto` invocation.
 
 The CLI also has a standardized emit vocabulary, but it is not part of the `Pass` trait and support varies by command. A command wired to the emit helper writes an `applicable: false` stub when a requested kind does not apply. `auto` accepts only the `recovery` emit. See [Standardized emits](passes#standardized-emits).
 
 ## The four pillars
 
-1. [The five-rung IR ladder](ir-ladder): the common intermediate representation every artifact climbs.
+1. [The five-rung IR ladder](ir-ladder): the representations available to recovery and analysis passes.
 2. [Passes and pass selection](passes): what each pass registers and how the chain runner picks between them.
 3. [The chain runner](chain): auto-detection, stage mirrors, depth and cycle caps.
 4. [The `.dr` envelope](envelope): the content-addressed wire format that makes caching deterministic.
