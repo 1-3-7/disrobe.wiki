@@ -86,9 +86,9 @@ The fixed core population contains <!-- m:py_stdlib_full_modules -->574<!-- /m -
 
 `full_stdlib_recompile_gate.rs` measures the 574-module population on explicit invocation. CI runs a 115-module subset and runs the 200-module gate on tags and scheduled builds, with a 96.67% regression threshold for the latter.
 
-The [recorded run](https://github.com/1-3-7/disrobe/blob/main/evidence/results/measured/python-stdlib-full.json)
+The [recorded run](https://github.com/1-3-7/disrobe/blob/main/evidence/results/captured/python-stdlib-full.json)
 includes the executable and interpreter hashes, comparison rules, exact counts, and reproduction
-command. Its [unmatched objects](https://github.com/1-3-7/disrobe/blob/main/evidence/results/measured/python-stdlib-full.nonmatching.tsv)
+command. Its [unmatched objects](https://github.com/1-3-7/disrobe/blob/main/evidence/results/captured/python-stdlib-full.nonmatching.tsv)
 identify all 880 code differences, missing objects, and collisions by module, qualified name, and occurrence.
 
 ### Per-interpreter bands
