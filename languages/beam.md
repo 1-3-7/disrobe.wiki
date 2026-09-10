@@ -64,7 +64,7 @@ For stripped BEAM, <!-- m:beam_recompile_frac -->19 / 19<!-- /m --> committed co
 
 The measurement covers each module's committed `test/0` cases. `erlc` compiles the original and recovered source independently; the harness runs both with `erl` and compares exit status and stdout. A control replaces a recovered `test/0` with one that raises, while preserving compilation and exports, and checks that the runtime comparison rejects it.
 
-The Linux CI test leg pins OTP 27.3.4 and makes missing `erlc` or `erl` fatal. macOS and Windows retain explicit optional reporting when that toolchain is absent. Reproduce the Linux gate with:
+The Linux CI test leg pins OTP 27.3.4.15 and makes missing `erlc` or `erl` fatal. macOS and Windows retain explicit optional reporting when that toolchain is absent. Reproduce the Linux gate with:
 
 ```sh
 DISROBE_REQUIRE_ERLANG=1 cargo test -p disrobe-pass-beam --test erlc_recompile_equivalence -- --nocapture
