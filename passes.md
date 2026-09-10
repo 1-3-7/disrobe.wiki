@@ -16,9 +16,11 @@ The CLI has two related surfaces:
 | Python | `nuitka.extract`, `pickle.classify`, `py.decompile`, `py.deob`, `py.disasm`, `pyarmor.unpack`, `pyfreeze.extract`, `pyinstaller.extract`, `sourcedefender.decrypt` |
 | Managed and mobile | `dotnet.classify`, `jvm.classify`, `mobile.classify`, `swift-objc.classify` |
 | Source and bytecode | `as3.classify`, `beam.classify`, `js.deob`, `lua.deob`, `php.peel`, `ruby.classify`, `scriptlang.classify`, `shell.deob`, `wasm.deob` |
-| Native and containers | `binfmt.container`, `go.classify`, `native.ne-structure`, `native.packer-unpack`, `nativelang.classify`, `webview.carve` |
+| Native and containers | `binfmt.container`, `go.classify`, `native.image-classify`, `native.ne-structure`, `native.packer-unpack`, `nativelang.classify`, `webview.carve` |
 
 The standard CLI enables automatic webview recovery: Electron and Tauri use `webview.carve`, while Wails uses `go.classify` with Go support enabled. `disrobe webview` also provides direct frontend extraction. Build features can change the chain registry; `disrobe passes` lists the routes in the binary you are running.
+
+`native.image-classify` handles structurally valid PE, ELF, and Mach-O images when no more specific ecosystem detector wins. Its partial tier includes identity, signatures, recovered symbols, and bounded pseudo-source reports on supported architectures. The [native decompiler](languages/native-decompile) provides the direct source-recovery options and architecture limits.
 
 The direct JavaScript catalog currently carries <!-- m:js_bundlers -->11<!-- /m --> bundler families. The WebAssembly catalog carries <!-- m:wasm_direct_helpers -->4<!-- /m --> direct-helper families; three transformations run through `wasm deob`, while Tigress-via-Emscripten and wasm-name-obfuscator are classification-only. These catalog counts describe direct command capability and do not add chain pass IDs.
 

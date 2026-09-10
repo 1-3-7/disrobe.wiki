@@ -88,9 +88,9 @@ The JVM check selects non-stub methods by a deterministic hash of each method na
 | RustDesk | 29,841 / 29,983 | 1,217 / 1,223 |
 | EnRecipes | 27,461 / 27,544 | 783 / 786 |
 
-Every previously accepted body remains accepted, and three additional bodies now verify. Two previously rejected `measureContentWidth` bodies are now ungraded; they are excluded from the accepted count. Verdicts are pinned by method name under `crates/disrobe-pass-jvm/tests/golden/dalvik_body_attest/`. These measurements use local APKs; CI checks the published counts and the separate committed-DEX corpus.
+The two `measureContentWidth` bodies excluded by the sampling rules are ungraded and do not contribute to the accepted count. Verdicts are pinned by method name under `crates/disrobe-pass-jvm/tests/golden/dalvik_body_attest/`. These measurements use local APKs; CI checks the published counts and the separate committed-DEX corpus.
 
 - Runtime-keyed string schemes (system property, environment, clock, secure random, or a live cross-class table, as Stringer sometimes uses) are flagged as walled instead of faked.
 - A DexGuard routine that derives its key from runtime-only state (a system property, the environment, the clock, or a secure random) is reported as runtime-keyed rather than guessed.
-- Commercial DexGuard is paid Guardsquare software whose protected output is unsafe to build on an analysis box, so that path is validated against a benign sample that exhibits the same reflection-string-decryption technique. The sample is a hand-written `.java` compiled by real `javac` and dexed by real `d8`; the plaintext it is graded against is the stdout of the same program run under a real JVM, not a list written beside the fixture.
+- DexGuard-style reflection-string recovery is validated against a benign sample implementing that technique, not output produced by the commercial DexGuard tool. The sample is a hand-written `.java` compiled by real `javac` and dexed by real `d8`; the plaintext reference is the stdout of the same program run under a real JVM.
 - yGuard, SkidSuite2, and JBCO are detect-only.

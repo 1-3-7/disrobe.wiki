@@ -1,6 +1,6 @@
 # PHP
 
-`disrobe` surfaces the three supported commercial encoder envelopes fully offline, recovering statically available layers and reporting when loader-resident keys keep payloads sealed; nothing is uploaded anywhere. It also peels stacked eval-chain obfuscation and walks Phar archives.
+`disrobe` peels PHP eval chains, evaluates supported decode loops and literal-key ciphers, and extracts Phar members. It also identifies ionCube, SourceGuardian, and Zend Guard envelopes, recovers statically available legacy layers, and reports when loader-resident keys keep a payload sealed. These operations run locally without uploading the input.
 
 ## At a glance
 

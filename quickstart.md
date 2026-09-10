@@ -12,12 +12,16 @@ disrobe catalog native
 
 `context` summarizes the passes that ran, their confidence tiers, the final verdict, and provenance. It does not replace `recovery.json`; use that file when another tool needs the complete structured report.
 
-`disrobe auto` understands chains such as:
+The selected passes depend on the bytes recovered at each stage:
 
-- `PE -> UPX -> rust-demangle -> symbol recovery`
-- `PyInstaller -> PyArmor -> .pyc decompile`
-- `APK -> DEX -> Java + manifest`
-- `Electron .asar -> unbundle -> source`
+| Input | Automatic route and output |
+|---|---|
+| UPX-packed Go executable | `native.packer-unpack` recovers the executable; `go.classify` recovers Go runtime metadata and symbols |
+| PyInstaller containing a supported PyArmor wrapper | `pyinstaller.extract` extracts members; `pyarmor.unpack` uses available runtime/key material; `py.decompile` handles recovered bytecode |
+| Android APK | `jvm.classify` recovers DEX source, manifest information, and supported child artifacts |
+| Electron ASAR | `webview.carve` extracts the frontend tree; recognized JavaScript children can continue through `js.deob` |
+
+Read the [pass list](passes#commands-and-auto-chain-passes) and the recovery report for the route and support tier actually selected. A missing key or unsupported variant can end a branch before source recovery.
 
 Use `--capture-stages` to mirror the exact bytes written by each executed pass under `<out>/NN-<pass>/` and link the terminal stage or stages under `<out>/final/`. These are exact stage records; a decompiler's source output is not a byte-identical copy of the compiled input. Cap the chain depth with `--max-depth` (default 8).
 

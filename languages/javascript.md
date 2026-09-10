@@ -1,6 +1,6 @@
 # JavaScript / TypeScript
 
-`disrobe` deobfuscates obfuscated JS/TS, splits bundled output back into per-module sources, and inspects packaged JS runtimes, all behind a deterministic codegen.
+`disrobe` reverses supported JavaScript and TypeScript obfuscation, extracts modules from recognized bundle layouts, and inspects packaged JavaScript runtimes. Recovery uses static parsers and bounded transformations.
 
 ## At a glance
 
@@ -40,7 +40,7 @@ For Rust callers, `AstRuleId::AsyncRestore` is a selector-compatibility no-op: B
 
 `js v8` classifies the artifact and prints real detection: bytenode header layout and Node version for `.jsc`, SEA flags and code length, nexe/nw.js payload geometry, or the `.asar` entry listing.
 
-For `.jsc`, `disrobe` is the self-contained, static, offline option: it recovers the user-string layer plus structure and detects the serializer version across Node 18-24, with no patched V8 binary (View8), Ghidra (ghidra_nodejs), or online service (jscdecompiler.com) required.
+For `.jsc`, Disrobe recovers user strings and structure and detects serializer versions across Node 18-24. This static path runs locally without a patched V8 binary or an external decompiler; it does not recover the complete bytecode or original source.
 
 ## Limits
 

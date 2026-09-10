@@ -1,6 +1,6 @@
 # The chain runner
 
-The chain runner is what turns a pile of single-purpose passes into a one-command recovery. It backs both `disrobe auto` (detect and chain automatically) and `disrobe chain` (drive an explicit pipeline).
+The chain runner detects each artifact, runs a matching recovery pass, and routes its output to the next pass. It backs both `disrobe auto` (automatic selection) and `disrobe chain` (an explicit pipeline).
 
 ## Auto-detection
 
@@ -13,12 +13,7 @@ disrobe auto suspect.exe --out shareable/ --redact
 
 `--redact` replaces detected secret values in machine output and the generated JSON reports. It does not alter recovered source or extracted binary artifacts. Raw report values remain the default.
 
-Representative chains:
-
-- `PE -> UPX -> rust-demangle`
-- `PyInstaller -> PyArmor -> .pyc decompile`
-- `APK -> DEX -> Java + manifest`
-- `Electron .asar -> unbundle -> source`
+Representative routes include `native.packer-unpack -> go.classify` for a UPX-packed Go executable and `pyinstaller.extract -> pyarmor.unpack -> py.decompile` when the extracted Python wrapper and available runtime/key material support those stages. APKs reach `jvm.classify`; Electron ASAR archives reach `webview.carve`, whose recognized JavaScript children can continue through `js.deob`. See the [quickstart route table](quickstart#auto-detect-and-chain) for their outputs and [registered passes](passes#commands-and-auto-chain-passes) for the complete list.
 
 ## Explicit chains
 

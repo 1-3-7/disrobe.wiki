@@ -8,7 +8,7 @@ This is the short form. The full security policy lives in [SECURITY.md](https://
 
 Report at: <https://github.com/1-3-7/disrobe/security/advisories/new>
 
-Include a description and impact, a minimal reproducer (input bytes, command line, expected vs observed), the `disrobe --version` output, the OS/arch, and whether you have a candidate fix. Reports are acknowledged within 72 hours; high-severity fixes target 30 days, with same-week turnaround for parsing-of-untrusted-input issues. Reporters are credited (with their preferred handle) in the advisory and release notes; anonymous reports are welcome.
+Include a description and impact, a minimal reproducer (input bytes, command line, expected vs observed), the `disrobe --version` output, the OS/arch, and whether you have a candidate fix. Reports are acknowledged within 72 hours; high-severity fixes target 30 days, with same-week turnaround for critical issues affecting parsing of untrusted input. Reporters are credited (with their preferred handle) in the advisory and release notes; anonymous reports are welcome.
 
 ## In scope
 

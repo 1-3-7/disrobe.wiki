@@ -38,7 +38,7 @@ For nested commands, see the [CLI reference](cli/reference). For measurements an
 
 ## Run the examples
 
-Watch the [chaptered walkthrough](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/watch.html), or browse the [recorded examples](assets/walkthrough/index.html) by command group or integration. Each chapter includes its output and downloadable capture.
+Watch the [chaptered CLI walkthrough](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/watch.html) and read its [command transcript](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/transcript.txt). The recording shows native unpacking, indicator extraction, automatic recovery, Lua, WebAssembly, and recovered source.
 
 The [feature capture](https://github.com/1-3-7/disrobe/blob/main/docs/demo/features.json) records twelve commands and their output. It extracts three known indicators with their byte offsets, round-trips two ZIP members, recovers all 73,160 original code bytes from a UPX-packed greeting, decodes an APK manifest, compares a recovered Lua greeting with its baseline, and verifies an envelope before and after a one-byte payload change.
 

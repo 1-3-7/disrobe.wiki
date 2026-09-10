@@ -51,7 +51,7 @@ The bundled Go example includes the Go runtime; its
 accompanies the sample.
 
 PyArmor module recovery pairs a wrapper of up to 1 MiB with its runtime of up to 16 MiB.
-Support covers standard PyArmor 8/9 outer modules. The result includes code-object counts,
+Support covers standard PyArmor versions 8 and 9 outer modules. The result includes code-object counts,
 names, strings, and downloads of the outer module, its marshal payload, and the JSON report.
 Inner bytecode is unchanged. Replacing a sample wrapper clears its bundled runtime;
 choose the runtime distributed with your input. Both files stay in the browser.
@@ -65,7 +65,7 @@ file; the browser does not fetch them. Recovery accepts up to 4096 sources, 1024
 
 JavaScript unbundling accepts bundles up to 1 MiB. Search module and chunk names, inspect
 highlighted source, and download individual modules or the full JSON report. The browser
-limits extraction to 4096 modules and 8 MiB of module data; JSON output also has an 8 MiB
+limits extraction to its configured module-count capacity and 8 MiB of module data; JSON output also has an 8 MiB
 limit. Module bodies retain the bundler's transformations. Use source-map recovery for
 embedded originals. The example was built with Webpack 5 from the geometry and inventory
 fixtures in the repository.
