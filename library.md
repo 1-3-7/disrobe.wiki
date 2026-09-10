@@ -51,25 +51,38 @@ Because every chain pass speaks the same `Artifact` dialect, `PassRegistry` can 
 `import disrobe` loads a pyo3 `abi3` module for Python 3.9+, built with `maturin` from `crates/disrobe-python`. It includes a `.pyi` stub and `py.typed` marker. Analysis functions accept bytes and return typed reports. Most analysis functions leave file I/O to the caller. Container extraction and an explicitly selected Flutter engine-symbol cache write to caller-supplied directories.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import Capabilities, CanonicalSource, ChainReport, CodeObject, Instruction, Symbol
+from disrobe import (
+    CanonicalSource,
+    Capabilities,
+    ChainReport,
+    CodeObject,
+    Instruction,
+    Symbol,
+)
 
-with open("sample.bin", "rb") as f:
-    chain: ChainReport = disrobe.auto(f.read())
-print(chain.spec, chain.pass_count, chain.terminated)
+chain: ChainReport = disrobe.auto(Path("sample.bin").read_bytes())
 
-with open("module.pyc", "rb") as f:
-    recovered: CanonicalSource = disrobe.decompile("python-bytecode", f.read())
+print(chain.to_json())
+
+recovered: CanonicalSource = disrobe.decompile(
+    "python-bytecode", Path("module.pyc").read_bytes()
+)
 source: str | None = recovered.source
 
-with open("packed.exe", "rb") as f:
-    caps: Capabilities = disrobe.capabilities(f.read())
+caps: Capabilities = disrobe.capabilities(Path("packed.exe").read_bytes())
+
 print(caps.format, caps.match_count)
 
-with open("module.dr", "rb") as f:
-    obj: CodeObject = CodeObject.from_dr(f.read())
+obj: CodeObject = CodeObject.from_dr(Path("module.dr").read_bytes())
+
 obj.add_symbol(Symbol(0x401000, "decrypt_config"))
 obj.add_instruction(Instruction(0x401000, "xor", ["eax", "eax"]))
+
 patched_dr: bytes = obj.to_dr()
 ```
 

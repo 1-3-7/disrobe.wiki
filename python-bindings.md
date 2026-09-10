@@ -1,25 +1,40 @@
 # Python bindings
 
-The [Python example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python.json)
-recovers the bundled WebAssembly addition function as WAT. The installed 0.10.5 package
-also passes [60 API checks](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python-tests.json),
-covering typed results, error payloads, artifact round trips, and CLI surface mappings.
-
-`disrobe` provides typed Python bindings for its analysis and recovery APIs. The
-module is built from `crates/disrobe-python` with pyo3 (abi3, Python 3.9+) and
-uses the same Rust implementations as the CLI. Analysis functions accept bytes
-and return typed reports.
+Use Disrobe's recovery engines from Python to decompile bytecode, analyze native
+code, deobfuscate scripts, and extract packaged files. The `disrobe` module uses
+the same Rust implementations as the CLI and provides typed report objects.
+It supports Python 3.9+ through PyO3's stable ABI.
 
 Most analysis calls leave file I/O to the caller. The optional Flutter engine-symbol
 cache reads and writes the directory passed as `cache_dir`. Build the bindings from
 source; wheels are not published to PyPI.
 
+The [WebAssembly example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python.json)
+shows an addition function recovered as WAT. The [0.10.5 compatibility results](https://github.com/1-3-7/disrobe/blob/main/docs/demo/python-tests.json)
+cover 60 API checks for typed results, error payloads, artifact round trips, and
+CLI surface mappings.
+
 ## Install
+
+Install Python 3.9+, the repository's Rust toolchain, and the target's native
+compiler and linker. Windows MSVC builds require the Visual C++ build tools,
+Windows SDK, and a Python installation that includes `python3.lib`. See the
+[source build prerequisites](installation#build-from-source).
+
+Create a virtual environment:
 
 ```sh
 git clone https://github.com/1-3-7/disrobe
 cd disrobe/bindings/python
-pip install maturin
+python -m venv .venv
+```
+
+Activate it with `source .venv/bin/activate` on Linux or macOS, or
+`.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then install the build tool
+and compile the extension into that environment:
+
+```sh
+python -m pip install "maturin>=1.5,<2.0"
 maturin develop --release
 ```
 
@@ -27,7 +42,7 @@ For a redistributable wheel:
 
 ```sh
 maturin build --release --out dist
-pip install dist/disrobe-*.whl
+python -m pip install --no-index --find-links dist disrobe
 ```
 
 The `pyproject.toml` requires `maturin>=1.5,<2.0`, takes the version from the Rust
@@ -35,10 +50,12 @@ workspace, sets `module-name = "disrobe.disrobe"`, and points at
 `crates/disrobe-python/Cargo.toml`. On
 Windows the crate's `build.rs` searches `PYO3_PYTHON`, an active
 `VIRTUAL_ENV`, and standard install locations; set `PYO3_PYTHON=<path-to-python.exe>`
-if none is found. A `py.typed` marker is shipped so pyright and mypy resolve
-every attribute from the `.pyi` stub.
+if none is found. A `py.typed` marker and a `.pyi` stub provide type information for the documented
+report attributes.
 
 ```python
+from __future__ import annotations
+
 import disrobe
 
 version: str = disrobe.__version__
@@ -46,8 +63,10 @@ version: str = disrobe.__version__
 
 ## Report model
 
-Every analysis function returns a concrete subclass of `_Report`. The base
-carries the full serialization surface every report shares.
+Analysis functions generally return concrete report classes. Some functions return
+text, bytes, collections, or tuples; the function table gives each return type.
+The stub's `_Report` base describes the serialization methods shared by report
+objects.
 
 ### `_Report`
 
@@ -77,23 +96,27 @@ Metadata-wired passes: `py_decompile`, `py_disasm`, `py_deob`, `pyarmor_detect`,
 A `TypedDict(total=False)` mirroring the `disrobe.metadata.llm.v1` on-disk schema. The type name and schema id are stable API names; the payload is deterministic metadata, not model output.
 Keys present depend on which `pack` was requested.
 
-```python
-from disrobe import LlmBundle
-from typing import Any
+The `LlmBundle` name describes a type in the stub; it is not a runtime export.
+To retain a complete report and its metadata, serialize the report:
 
-bundle: LlmBundle = {
-    "schema": "disrobe.metadata.llm.v1",
-    "schema_version": "1",
-    "generated_at": "2026-06-16T00:00:00Z",
-    "tool": {},
-    "selection": {},
-    "input": {},
-    "pipeline": [],
-    "categories": {},
-}
+```python
+from __future__ import annotations
+
+from pathlib import Path
+
+import disrobe
+
+pyc_bytes: bytes = Path("module.pyc").read_bytes()
+report: disrobe.PyDisasmReport = disrobe.py_disasm(pyc_bytes, pack="pack-2")
+metadata_json: str = report.to_json()
+
+print(metadata_json)
 ```
 
 ### Literal type aliases
+
+These names are defined in the type stub, not exported by the runtime module.
+Pass the documented string values to functions; do not import the aliases at runtime.
 
 | Alias | Values |
 |---|---|
@@ -114,8 +137,10 @@ bundle: LlmBundle = {
 
 | Class | Base | Raised when |
 |---|---|---|
-| `DisrobeError` | `Exception` | Any binding fails |
+| `DisrobeError` | `Exception` | An underlying recovery or analysis operation fails |
 | `UnsupportedLanguage` | `DisrobeError` | `disasm`/`parse`/`compile`/`decompile` for a language with no backing implementation; message includes a hint |
+
+Invalid Python argument types can also raise standard Python exceptions.
 
 ## Module-level functions: full surface
 
@@ -154,6 +179,7 @@ bundle: LlmBundle = {
 | | `native_signatures(data, *, flirt=None)` | `SignatureReport` |
 | | `native_sigmaker(data, at)` | `SigmakerReport` |
 | | `native_diff(a, b)` | `DiffReport` |
+| | `native_match(a, b, *, stage=None, function=None, limit=None)` | `NativeMatch` |
 | | `native_patch(data, *, at, replacement=None, nop_start=None, nop_end=None)` | `tuple[bytes, PatchReport]` |
 | | `native_format(binary_bytes)` | `NativeFormat` |
 | | `native_detect(binary_bytes)` | `DetectionList` |
@@ -197,6 +223,7 @@ bundle: LlmBundle = {
 | | `jvm_detect(class_bytes)` | `DetectionList` |
 | | `jvm_backends()` | `JvmBackends` |
 | | `apk_resources(apk_bytes)` | `ApkResources` |
+| | `jvm_jni_link(dex_bytes, native_libs)` | `JniLink` |
 | .NET | `dotnet_parse_pe(pe_bytes)` | `DotnetPe` |
 | | `dotnet_parse_metadata(pe_bytes)` | `DotnetMetadata` |
 | | `dotnet_detect(pe_bytes)` | `DotnetDetection` |
@@ -207,6 +234,7 @@ bundle: LlmBundle = {
 | | `dotnet_backends()` | `BackendList` |
 | WebAssembly | `wasm_analyze(wasm_bytes)` | `WasmAnalysis` |
 | | `wasm_detect(wasm_bytes)` | `WasmDetection` |
+| | `wasm_lift(wasm_bytes, *, target)` | `WasmLift` |
 | JavaScript | `js_detect(js_source)` | `JsDetection` |
 | | `js_unminify(js_source)` | `JsUnminify` |
 | | `js_unbundle(js_source, *, bundler=None)` | `JsUnbundle` |
@@ -225,7 +253,8 @@ bundle: LlmBundle = {
 | Shell | `batch_deobfuscate(script, *, args=None)` | `BatchDeobReport` |
 | | `powershell_detect(script)` | `PowershellDetection` |
 | | `powershell_deobfuscate(script)` | `PowershellDeobfuscation` |
-| Containers | `container_detect(container_bytes)` | `ContainerDetection` |
+| Containers | `byte_coverage(image_bytes)` | `ByteCoverage` |
+| | `container_detect(container_bytes)` | `ContainerDetection` |
 | | `container_members(container_bytes)` | `ContainerMembers` |
 | Pickle | `pickle_disasm(pickle_bytes)` | `str` |
 | | `pickle_decompile(pickle_bytes)` | `PickleDecompilation` |
@@ -237,16 +266,16 @@ bundle: LlmBundle = {
 ## Auto chain
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import ChainReport
 
-with open("sample.bin", "rb") as fh:
-    chain: ChainReport = disrobe.auto(fh.read(), max_depth=8)
+chain: disrobe.ChainReport = disrobe.auto(Path("sample.bin").read_bytes(), max_depth=8)
 
-spec: str | None = chain.spec
-pass_count: int = chain.pass_count
-terminated: bool = chain.terminated
-full_plan: dict[str, object] = chain.raw
+full_plan_json: str = chain.to_json()
+print(full_plan_json)
 ```
 
 `auto` runs the chain detector against raw bytes and returns a `ChainReport`
@@ -256,13 +285,9 @@ outputs to disk. `max_depth` must be 1-16; out-of-range values raise
 py-decompile, py-deob, container, js, jvm, dotnet, wasm, mobile, swift-objc,
 and the native packer detector.
 
-### `ChainReport` accessors
-
-| Property | Type |
-|---|---|
-| `spec` | `str \| None` |
-| `pass_count` | `int` |
-| `terminated` | `bool` |
+Use `to_json()` for the current plan, including its nodes, statistics, and
+verdict. The legacy `spec`, `pass_count`, and `terminated` accessors do not map
+the current automatic-chain report schema.
 
 ## Generic dispatch
 
@@ -282,11 +307,15 @@ Wired families: `python-bytecode`/`pyc` (py-decompile), `jvm-class`/`class`/`jav
 `parse` instead.
 
 ```python
-import disrobe
-from disrobe import CanonicalSource
+from __future__ import annotations
 
-with open("module.pyc", "rb") as fh:
-    recovered: CanonicalSource = disrobe.decompile("python-bytecode", fh.read())
+from pathlib import Path
+
+import disrobe
+
+recovered: disrobe.CanonicalSource = disrobe.decompile(
+    "python-bytecode", Path("module.pyc").read_bytes()
+)
 
 source: str | None = recovered.source
 language: str | None = recovered.language
@@ -336,13 +365,20 @@ Returns a typed report for structural-recovery languages: `go` -> `GoAnalysis`,
 formats (`pyc`, `jvm-class`, `dex`, `wasm`, `hermes`, `beam`) return a nested
 `dict[str, Any]` because their full parse records have no single typed shape.
 
-```python
-import disrobe
-from typing import Any
+For a classfile report with typed attributes, use the dedicated parser:
 
-with open("Hello.class", "rb") as fh:
-    parsed: dict[str, Any] = disrobe.parse("jvm-class", fh.read())
-method_count: int = len(parsed["methods"])
+```python
+from __future__ import annotations
+
+from pathlib import Path
+
+import disrobe
+
+class_bytes: bytes = Path("Hello.class").read_bytes()
+parsed: disrobe.JvmClass = disrobe.jvm_parse_class(class_bytes)
+method_count: int = parsed.method_count
+
+print(method_count)
 ```
 
 ### `compile`
@@ -356,6 +392,8 @@ header) via the host interpreter. `lua`, `ruby`, and `php` raise
 `UnsupportedLanguage` with a hint pointing at the CLI subcommand or toolchain.
 
 ```python
+from __future__ import annotations
+
 import disrobe
 
 blob: bytes = disrobe.compile("python", "x: int = 1 + 2\n")
@@ -366,33 +404,42 @@ listing: str = disrobe.disasm("python", "x: int = 1 + 2\n")
 
 Register and compose named passes and output consumers in the host process.
 
-```python
-from typing import Any
-import disrobe
-from disrobe import Pass, OutputConsumer
+Named passes can return different Python objects. Check a registry result before
+using operations specific to its expected type.
 
-def my_pass(data: Any) -> Any:
+```python
+from __future__ import annotations
+
+import disrobe
+
+
+def reverse_bytes(data: bytes) -> bytes:
     return data[::-1]
 
-def my_consumer(result: Any, **context: Any) -> Any:
+
+def print_result(result: object, **context: object) -> None:
     print(result, context)
 
-disrobe.register_pass("reverse", my_pass)
-disrobe.register_consumer("print", my_consumer)
 
-names: list[str] = disrobe.registered_passes()
-consumer_names: list[str] = disrobe.registered_consumers()
+disrobe.register_pass("reverse", reverse_bytes)
+disrobe.register_consumer("print", print_result)
 
-output: Any = disrobe.run_pass("reverse", b"hello")
-chained: Any = disrobe.run_chain(["reverse", "reverse"], b"hello")
-disrobe.emit("print", chained, source="example")
+try:
+    output: object = disrobe.run_chain(["reverse", "reverse"], b"hello")
+    if not isinstance(output, bytes):
+        raise TypeError("the reverse chain must return bytes")
 
-removed: bool = disrobe.unregister("reverse")
+    restored: bytes = output
+    disrobe.emit("print", restored, source="example")
+finally:
+    disrobe.unregister("reverse")
+    disrobe.unregister("print")
 ```
 
 ### `Pass` and `OutputConsumer` protocols
 
-Both are `@runtime_checkable` protocols.
+These protocols describe callables in the stub. They are not exported as runtime
+classes; register ordinary Python functions with the corresponding signatures.
 
 | Protocol | Signature |
 |---|---|
@@ -479,36 +526,35 @@ def yara_generate(data: bytes, *, name: str | None = None) -> YaraReport: ...
 Parse a YARA ruleset AST or generate a candidate rule from a binary blob.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import (
-    StringsReport, IocReport, BehaviorReport, IdentifyReport,
-    SecretScanReport, Capabilities, OverlayReport, YaraReport,
-)
 
-with open("suspect.bin", "rb") as fh:
-    data: bytes = fh.read()
+data: bytes = Path("suspect.bin").read_bytes()
 
-strings: StringsReport = disrobe.strings_extract(data, min_len=6)
+strings: disrobe.StringsReport = disrobe.strings_extract(data, min_len=6)
 string_count: int = strings.string_count
 
-iocs: IocReport = disrobe.ioc_extract(data)
+iocs: disrobe.IocReport = disrobe.ioc_extract(data)
 indicator_count: int = iocs.indicator_count
 
-behavior: BehaviorReport = disrobe.behavior_analyze(data)
+behavior: disrobe.BehaviorReport = disrobe.behavior_analyze(data)
 category_count: int = behavior.category_count
 
-ident: IdentifyReport = disrobe.identify(data)
+ident: disrobe.IdentifyReport = disrobe.identify(data)
 fmt: str | None = ident.format
 finding_count: int = ident.finding_count
 
-caps: Capabilities = disrobe.capabilities(data)
+caps: disrobe.Capabilities = disrobe.capabilities(data)
 match_count: int = caps.match_count
 
-overlay: OverlayReport = disrobe.extract_recursive(data, max_depth=4)
+overlay: disrobe.OverlayReport = disrobe.extract_recursive(data, max_depth=4)
 chunks_total: int | None = overlay.chunks_total
 bytes_carved: int | None = overlay.bytes_carved
 
-rule: YaraReport = disrobe.yara_generate(data, name="suspect")
+rule: disrobe.YaraReport = disrobe.yara_generate(data, name="suspect")
 rule_count: int = rule.rule_count
 ```
 
@@ -549,38 +595,40 @@ rule_count: int = rule.rule_count
 | `native_deobfuscate(code, *, bits=64, base=0, entry=0)` | `NativeDeobfuscation` | x86 OLLVM/Tigress deflattening |
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import (
-    SymbolsReport, DisasmPayload, CallGraph, EntropyReport,
-    SbomReport, FingerprintReport, SignatureReport, SigmakerReport,
-    DiffReport, PatchReport, NativeFormat, DetectionList,
-    BackendList, NativeDeobfuscation,
-)
 
-with open("binary.elf", "rb") as fh:
-    data: bytes = fh.read()
+data: bytes = Path("binary.elf").read_bytes()
 
-syms: SymbolsReport = disrobe.native_symbols(data)
+syms: disrobe.SymbolsReport = disrobe.native_symbols(data)
 symbol_count: int = syms.symbol_count
 section_count: int = syms.section_count
 import_count: int = syms.import_count
 
-disasm_payload: DisasmPayload = disrobe.native_disasm(data)
+disasm_payload: disrobe.DisasmPayload = disrobe.native_disasm(data)
 instruction_count: int = disasm_payload.instruction_count
 source_hash: str | None = disasm_payload.source_hash
 
-entropy: EntropyReport = disrobe.native_entropy(data)
+entropy: disrobe.EntropyReport = disrobe.native_entropy(data)
 mean: float | None = entropy.mean
 
-sig: SigmakerReport = disrobe.native_sigmaker(data, at=0x1000)
+sig: disrobe.SigmakerReport = disrobe.native_sigmaker(data, at=0x1000)
 ida_pattern: str | None = sig.ida_pattern
 
 patched_bytes: bytes
-patch_report: PatchReport
-patched_bytes, patch_report = disrobe.native_patch(data, at=0x1234, nop_start=0x1234, nop_end=0x1240)
+patch_report: disrobe.PatchReport
+patched_bytes, patch_report = disrobe.native_patch(
+    data, at=0x1234, nop_start=0x1234, nop_end=0x1240
+)
 revalidated: bool = patch_report.revalidated
 
-deob: NativeDeobfuscation = disrobe.native_deobfuscate(data, bits=64, base=0x400000)
+code: bytes = Path("function.x86.bin").read_bytes()
+deob: disrobe.NativeDeobfuscation = disrobe.native_deobfuscate(
+    code, bits=64, base=0x400000
+)
 recovered_blocks: int | None = deob.recovered_blocks
 covered_states: int | None = deob.covered_states
 dispatcher_states: int | None = deob.dispatcher_states
@@ -623,20 +671,22 @@ envelopes programmatically.
 | `query_call_graph(dr_bytes)` | `CallGraph` | Whole-program call graph from IR |
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import FunctionList, QueryReport, CallGraph
 
-with open("module.dr", "rb") as fh:
-    dr: bytes = fh.read()
+dr: bytes = Path("module.dr").read_bytes()
 
-functions: FunctionList = disrobe.query_functions(dr)
+functions: disrobe.FunctionList = disrobe.query_functions(dr)
 fn_count: int = functions.count
 
-callers: QueryReport = disrobe.query_calls_to(dr, "malloc")
+callers: disrobe.QueryReport = disrobe.query_calls_to(dr, "malloc")
 match_count: int = callers.match_count
 
-complex_fns: QueryReport = disrobe.query_complexity_over(dr, threshold=20)
-graph: CallGraph = disrobe.query_call_graph(dr)
+complex_fns: disrobe.QueryReport = disrobe.query_complexity_over(dr, threshold=20)
+graph: disrobe.CallGraph = disrobe.query_call_graph(dr)
 edge_count: int = graph.edge_count
 ```
 
@@ -655,16 +705,16 @@ encoded `bytes`. `envelope_verify` decodes and verifies, returning an
 `EnvelopeReport`.
 
 ```python
+from __future__ import annotations
+
 import disrobe
-from disrobe import EnvelopeReport
 
 envelope: bytes = disrobe.envelope_create(
     b"payload",
     source_label="inline",
     produced_by="my-tool",
-    detected_format="elf64",
 )
-report: EnvelopeReport = disrobe.envelope_verify(envelope)
+report: disrobe.EnvelopeReport = disrobe.envelope_verify(envelope)
 ok: bool = report.verified
 root_hash: str | None = report.root_hash
 rung: str | None = report.rung
@@ -696,16 +746,20 @@ a `str`. `provenance` extracts tool/selection/input metadata as a typed
 `Provenance`. Passing a report whose `llm` slot is `None` raises `DisrobeError`.
 
 ```python
-import disrobe
-from disrobe import PyDecompileReport, Provenance
+from __future__ import annotations
 
-with open("module.pyc", "rb") as fh:
-    report: PyDecompileReport = disrobe.py_decompile(fh.read(), pack="pack-2")
+from pathlib import Path
+
+import disrobe
+
+report: disrobe.PyDecompileReport = disrobe.py_decompile(
+    Path("module.pyc").read_bytes(), pack="pack-2"
+)
 
 agents_brief: str = disrobe.agents_md(report)
 skill_brief: str = disrobe.skill_md(report)
 
-prov: Provenance = disrobe.provenance(report)
+prov: disrobe.Provenance = disrobe.provenance(report)
 generated_at: str | None = prov.generated_at
 schema: str | None = prov.schema
 schema_version: str | None = prov.schema_version
@@ -737,18 +791,22 @@ comparison omits jump targets, most operands and `__annotate__` code objects;
 see the [comparison rules](languages/python#measured-opcode-structure).
 
 ```python
-import disrobe
-from disrobe import PyDecompileReport, RoundtripStatus
+from __future__ import annotations
 
-with open("module.pyc", "rb") as fh:
-    report: PyDecompileReport = disrobe.py_decompile(fh.read(), roundtrip=True)
+from pathlib import Path
+
+import disrobe
+
+report: disrobe.PyDecompileReport = disrobe.py_decompile(
+    Path("module.pyc").read_bytes(), roundtrip=True
+)
 
 source: str | None = report.source
 marshal_version: str | None = report.marshal_version
 decompile_version: str | None = report.decompile_version
 recovered_directly: bool = report.recovered_directly
 fallback_reason: str | None = report.fallback_reason
-status: RoundtripStatus | None = report.roundtrip_status
+status: disrobe.RoundtripStatus | None = report.roundtrip_status
 roundtrip_detail: str | None = report.roundtrip_detail
 interpreter_path: str | None = report.interpreter_path
 interpreter_version: str | None = report.interpreter_version
@@ -757,17 +815,20 @@ if status == "perfect":
     print("recompiled bytecode matched")
 ```
 
-Round-tripping (when `roundtrip=True`) shells out to a matching host
-interpreter; it is the one binding that may run an external `python`.
+Round-tripping (when `roundtrip=True`) invokes a matching host interpreter to
+compile the recovered source and compare bytecode. It does not execute the
+recovered program.
 
 ### `py_disasm`
 
 ```python
-import disrobe
-from disrobe import PyDisasmReport
+from __future__ import annotations
 
-with open("module.pyc", "rb") as fh:
-    result: PyDisasmReport = disrobe.py_disasm(fh.read())
+from pathlib import Path
+
+import disrobe
+
+result: disrobe.PyDisasmReport = disrobe.py_disasm(Path("module.pyc").read_bytes())
 
 marshal_version: str | None = result.marshal_version
 instruction_count: int = result.instruction_count
@@ -777,23 +838,28 @@ text: str | None = result.text
 ### `py_deob`, `py_deob_detect`, `py_deob_list_passes`, `py_deob_detect_pass`
 
 ```python
+from __future__ import annotations
+
 import disrobe
-from disrobe import ObfuscatorPass, PyDeobDetection, PyDeobReport
 
 obfuscated: str = "exec(__import__('base64').b64decode('cHJpbnQoMSk='))\n"
 
-deob: PyDeobReport = disrobe.py_deob(obfuscated, cleanup=True)
+deob: disrobe.PyDeobReport = disrobe.py_deob(obfuscated, cleanup=True)
 peeled_source: str | None = deob.peeled_source
 cleanup_source: str | None = deob.cleanup_source
 layer_count: int = deob.layer_count
 
-detection: PyDeobDetection = disrobe.py_deob_detect(obfuscated)
+detection: disrobe.PyDeobDetection = disrobe.py_deob_detect(obfuscated)
 match_count: int = detection.match_count
 
-passes: list[ObfuscatorPass] = disrobe.py_deob_list_passes()
+passes: list[disrobe.ObfuscatorPass] = disrobe.py_deob_list_passes()
 first_id: str | None = passes[0].id if passes else None
 
-per_pass: PyDeobDetection = disrobe.py_deob_detect_pass(obfuscated, "base64-exec")
+if first_id is not None:
+    per_pass: disrobe.PyDeobDetection = disrobe.py_deob_detect_pass(
+        obfuscated, first_id
+    )
+    print(per_pass.match_count)
 ```
 
 `py_deob_detect_pass` raises `DisrobeError` for an unknown `pass_id`.
@@ -815,10 +881,15 @@ per_pass: PyDeobDetection = disrobe.py_deob_detect_pass(obfuscated, "base64-exec
 Parses a PyArmor wrapper from source text.
 
 ```python
-import disrobe
-from disrobe import PyarmorDetection
+from __future__ import annotations
 
-detection: PyarmorDetection = disrobe.pyarmor_detect(open("wrapped.py").read())
+from pathlib import Path
+
+import disrobe
+
+detection: disrobe.PyarmorDetection = disrobe.pyarmor_detect(
+    Path("wrapped.py").read_text(encoding="utf-8")
+)
 version: str | None = detection.version
 protection: str | None = detection.protection
 confidence: str | None = detection.confidence
@@ -831,20 +902,29 @@ payload_size: int | None = detection.payload_size
 
 ### `pyarmor_unpack`
 
-Statically unpacks a PyArmor wrapper image. On the <!-- m:pyarmor_frac -->72 / 72<!-- /m --> manifest-named
-v8/v9 default-trial wrappers, the static path decrypts each body and decodes one complete root `CodeObject`
-from its header-anchored marshal stream. This structural check does not compare source, emitted `.pyc` bytes,
-semantic or execution behavior, or external-tool output. The bindings expose only the static path; there is
-no `--allow-dynamic` equivalent.
+Accepts the binary payload extracted from a PyArmor wrapper. This binding does
+not accept a runtime module, so v8/v9 payloads return detection metadata without
+decrypted plaintext. The report describes the result and does not expose
+plaintext bytes. There is no `--allow-dynamic` equivalent.
+
+The core static path, supplied with the matching runtime, decrypts each body and
+decodes one complete root `CodeObject` from its header-anchored marshal stream on
+the <!-- m:pyarmor_frac -->72 / 72<!-- /m --> manifest-named v8/v9 default-trial wrappers.
+That structural check does not compare source, emitted `.pyc` bytes, semantic or
+execution behavior, or external-tool output.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import PyarmorUnpack, PyarmorUnpackStatus
 
-with open("wrapper.pyc", "rb") as fh:
-    unpacked: PyarmorUnpack = disrobe.pyarmor_unpack(fh.read())
+unpacked: disrobe.PyarmorUnpack = disrobe.pyarmor_unpack(
+    Path("payload.bin").read_bytes()
+)
 
-status: PyarmorUnpackStatus | None = unpacked.status
+status: disrobe.PyarmorUnpackStatus | None = unpacked.status
 pyarmor_version: str | None = unpacked.pyarmor_version
 protection_kind: str | None = unpacked.protection_kind
 plaintext_len: int | None = unpacked.plaintext_len
@@ -856,13 +936,17 @@ inner_cipher_recovered_co: int | None = unpacked.inner_cipher_recovered_co
 ### `pyarmor_classify`
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import PyarmorClassification
 
-with open("payload.bin", "rb") as fh:
-    payload: bytes = fh.read()
+payload: bytes = Path("payload.bin").read_bytes()
 
-classification: PyarmorClassification = disrobe.pyarmor_classify(open("wrapped.py").read(), payload)
+classification: disrobe.PyarmorClassification = disrobe.pyarmor_classify(
+    Path("wrapped.py").read_text(encoding="utf-8"), payload
+)
 script_type: str | None = classification.script_type
 bootstrap_import: str | None = classification.bootstrap_import
 disposition: str | None = classification.disposition
@@ -886,40 +970,59 @@ names the confidence and protection Literal values used in the raw dict.
 ### `pyinstaller_extract` / `pyinstaller_entry_bytes`
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import PyInstallerArchive
 
-with open("app.exe", "rb") as fh:
-    image: bytes = fh.read()
+image: bytes = Path("app.exe").read_bytes()
 
-archive: PyInstallerArchive = disrobe.pyinstaller_extract(image)
+archive: disrobe.PyInstallerArchive = disrobe.pyinstaller_extract(image)
 entry_count: int = archive.entry_count
 encrypted: bool = archive.encrypted
 encryption_key_present: bool = archive.encryption_key_present
 python_major: int | None = archive.python_major
 python_minor: int | None = archive.python_minor
 
-entries: list[dict[str, object]] = archive.raw["entries"]
-main_payload: bytes = disrobe.pyinstaller_entry_bytes(image, str(entries[0]["name"]))
+archive_json: str = archive.to_json()
+print(archive_json)
+```
+
+Use an entry name from the archive report to recover its bytes:
+
+```python
+from __future__ import annotations
+
+from pathlib import Path
+
+import disrobe
+
+image: bytes = Path("app.exe").read_bytes()
+entry_name: str = "main"
+main_payload: bytes = disrobe.pyinstaller_entry_bytes(image, entry_name)
+print(len(main_payload))
 ```
 
 ### `nuitka_detect` / `nuitka_extract`
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import NuitkaDetection, NuitkaExtraction
 
-with open("app.exe", "rb") as fh:
-    image: bytes = fh.read()
+image: bytes = Path("app.exe").read_bytes()
 
-det: NuitkaDetection = disrobe.nuitka_detect(image)
+det: disrobe.NuitkaDetection = disrobe.nuitka_detect(image)
 flavor: str | None = det.flavor
 version: str | None = det.version
 wheel_marker: str | None = det.wheel_marker
 onefile_payload_offset: int | None = det.onefile_payload_offset
 onefile_payload_compressed: bool = det.onefile_payload_compressed
 
-extraction: NuitkaExtraction = disrobe.nuitka_extract(image)
+extraction: disrobe.NuitkaExtraction = disrobe.nuitka_extract(image)
 variant: str | None = extraction.variant
 ```
 
@@ -942,21 +1045,23 @@ op-coverage with 0 fallback ops. A <!-- m:hermes_functions -->122,633<!-- /m -->
 bundle parses with no module-parse failure in the local scale harness.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import HermesDisassembly, HermesLift, HermesInfo
 
-with open("index.android.bundle", "rb") as fh:
-    bundle: bytes = fh.read()
+bundle: bytes = Path("index.android.bundle").read_bytes()
 
-disasm_result: HermesDisassembly = disrobe.hermes_disasm(bundle)
+disasm_result: disrobe.HermesDisassembly = disrobe.hermes_disasm(bundle)
 function_count: int = disasm_result.function_count
 identifier_count: int = disasm_result.identifier_count
 string_count: int = disasm_result.string_count
 
-lift: HermesLift = disrobe.hermes_lift(bundle)
+lift: disrobe.HermesLift = disrobe.hermes_lift(bundle)
 function_surface_count: int = lift.function_surface_count
 
-info: HermesInfo = disrobe.hermes_info(bundle)
+info: disrobe.HermesInfo = disrobe.hermes_info(bundle)
 version: int | None = info.version
 header_size: int | None = info.header_size
 ```
@@ -972,18 +1077,20 @@ header_size: int | None = info.header_size
 ## Mach-O and Swift
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import MachoReport, SwiftReport
 
-with open("universal.dylib", "rb") as fh:
-    data: bytes = fh.read()
+data: bytes = Path("universal.dylib").read_bytes()
 
-macho: MachoReport = disrobe.macho_dump(data)
+macho: disrobe.MachoReport = disrobe.macho_dump(data)
 kind: str | None = macho.kind
 fat_entry_count: int = macho.fat_entry_count
 slice_count: int = macho.slice_count
 
-swift: SwiftReport = disrobe.swift_analyze(data)
+swift: disrobe.SwiftReport = disrobe.swift_analyze(data)
 container: str | None = swift.container
 swift_fat_entry_count: int = swift.fat_entry_count
 swift_slice_count: int = swift.slice_count
@@ -1002,47 +1109,46 @@ swift_slice_count: int = swift.slice_count
 JDK 25). <!-- m:dalvik_verifier_pct -->100%<!-- /m --> of verifier-presented committed DEX classes pass `-Xverify:all`, with <!-- m:dalvik_link_skipped_count -->37 of 155<!-- /m --> classes link-skipped and never reaching the verifier.
 
 ```python
-import disrobe
-from disrobe import (
-    JvmClass, DexFileReport, JvmDecompiledClass, JvmDecompiledDex,
-    DetectionList, JvmBackends, ApkResources,
-)
+from __future__ import annotations
 
-with open("Hello.class", "rb") as fh:
-    cls: JvmClass = disrobe.jvm_parse_class(fh.read())
+from pathlib import Path
+
+import disrobe
+
+cls: disrobe.JvmClass = disrobe.jvm_parse_class(Path("Hello.class").read_bytes())
 major_version: int | None = cls.major_version
 minor_version: int | None = cls.minor_version
 method_count: int = cls.method_count
 field_count: int = cls.field_count
 constant_pool_count: int = cls.constant_pool_count
 
-with open("classes.dex", "rb") as fh:
-    dex: DexFileReport = disrobe.jvm_parse_dex(fh.read())
+dex: disrobe.DexFileReport = disrobe.jvm_parse_dex(Path("classes.dex").read_bytes())
 class_count: int = dex.class_count
 dex_method_count: int = dex.method_count
 
-with open("Hello.class", "rb") as fh:
-    decompiled: JvmDecompiledClass = disrobe.jvm_decompile_class(fh.read())
+decompiled: disrobe.JvmDecompiledClass = disrobe.jvm_decompile_class(
+    Path("Hello.class").read_bytes()
+)
 source: str | None = decompiled.source
 fully_lifted_methods: int = decompiled.fully_lifted_methods
 fallback_methods: int = decompiled.fallback_methods
 
-with open("classes.dex", "rb") as fh:
-    decompiled_dex: JvmDecompiledDex = disrobe.jvm_decompile_dex(fh.read())
+decompiled_dex: disrobe.JvmDecompiledDex = disrobe.jvm_decompile_dex(
+    Path("classes.dex").read_bytes()
+)
 dex_source: str | None = decompiled_dex.source
 source_count: int = decompiled_dex.source_count
 dex_fully_lifted_methods: int = decompiled_dex.fully_lifted_methods
 dex_fallback_methods: int = decompiled_dex.fallback_methods
 
-detections: DetectionList = disrobe.jvm_detect(open("obf.class", "rb").read())
+detections: disrobe.DetectionList = disrobe.jvm_detect(Path("obf.class").read_bytes())
 detection_count: int = detections.count
 
-backends: JvmBackends = disrobe.jvm_backends()
+backends: disrobe.JvmBackends = disrobe.jvm_backends()
 jvm_count: int = backends.jvm_count
 android_count: int = backends.android_count
 
-with open("app.apk", "rb") as fh:
-    apk: ApkResources = disrobe.apk_resources(fh.read())
+apk: disrobe.ApkResources = disrobe.apk_resources(Path("app.apk").read_bytes())
 package: str | None = apk.package
 manifest_xml: str | None = apk.manifest_xml
 resource_entry_count: int = apk.resource_entry_count
@@ -1068,57 +1174,55 @@ tools but never shell out to them. Counts are informational only.
 ## .NET
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import (
-    DotnetPe, DotnetMetadata, DotnetDetection,
-    DotnetAnalysis, DotnetDecompilation, DotnetDecoders, DotnetNativeAot, BackendList,
-)
 
-with open("Sample.dll", "rb") as fh:
-    pe_bytes: bytes = fh.read()
+pe_bytes: bytes = Path("Sample.dll").read_bytes()
 
-pe: DotnetPe = disrobe.dotnet_parse_pe(pe_bytes)
+pe: disrobe.DotnetPe = disrobe.dotnet_parse_pe(pe_bytes)
 bitness: str | None = pe.bitness
 machine: int | None = pe.machine
 section_count: int = pe.section_count
 entry_point_rva: int | None = pe.entry_point_rva
 
-metadata: DotnetMetadata = disrobe.dotnet_parse_metadata(pe_bytes)
+metadata: disrobe.DotnetMetadata = disrobe.dotnet_parse_metadata(pe_bytes)
 version: str | None = metadata.version
 major_runtime_version: int | None = metadata.major_runtime_version
 stream_count: int = metadata.stream_count
 
-detection: DotnetDetection = disrobe.dotnet_detect(pe_bytes)
+detection: disrobe.DotnetDetection = disrobe.dotnet_detect(pe_bytes)
 primary: str | None = detection.primary
 match_count: int = detection.match_count
 
-analysis: DotnetAnalysis = disrobe.dotnet_analyze(pe_bytes)
+analysis: disrobe.DotnetAnalysis = disrobe.dotnet_analyze(pe_bytes)
 pe_bitness: str | None = analysis.pe_bitness
-native_aot: bool = analysis.native_aot
+is_native_aot: bool = analysis.native_aot
 primary_protector: str | None = analysis.primary_protector
 opcode_spec_coverage_pct: int | None = analysis.opcode_spec_coverage_pct
 
-decompilation: DotnetDecompilation = disrobe.dotnet_decompile(pe_bytes)
+decompilation: disrobe.DotnetDecompilation = disrobe.dotnet_decompile(pe_bytes)
 module_name: str | None = decompilation.module_name
 methods_decompiled: int | None = decompilation.methods_decompiled
 methods_bodyless: int | None = decompilation.methods_bodyless
 methods_failed: int | None = decompilation.methods_failed
 
-decoders: DotnetDecoders = disrobe.dotnet_recover_decoders(pe_bytes)
+decoders: disrobe.DotnetDecoders = disrobe.dotnet_recover_decoders(pe_bytes)
 pure_decoders_found: int | None = decoders.pure_decoders_found
 constants_recovered: int = decoders.constants_recovered
 
-with open("HelloAppAot.exe", "rb") as fh:
-    image_bytes: bytes = fh.read()
+image_bytes: bytes = Path("HelloAppAot.exe").read_bytes()
 
-native_aot: DotnetNativeAot = disrobe.dotnet_native_aot(image_bytes)
+native_aot: disrobe.DotnetNativeAot = disrobe.dotnet_native_aot(image_bytes)
 runtime_label: str | None = native_aot.runtime_label
 method_count: int = native_aot.method_count
 methods_with_code_range: int = native_aot.methods_with_code_range
 managed_signature_count: int = native_aot.managed_signature_count
 register_signature_count: int = native_aot.register_signature_count
 
-backend_list: BackendList = disrobe.dotnet_backends()
+backend_list: disrobe.BackendList = disrobe.dotnet_backends()
 available_count: int = backend_list.available_count
 ```
 
@@ -1156,20 +1260,22 @@ disrobe. 57 of 57 execution-eligible functions are execution-equivalent under
 wasmtime.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import WasmAnalysis, WasmDetection
 
-with open("module.wasm", "rb") as fh:
-    wasm_bytes: bytes = fh.read()
+wasm_bytes: bytes = Path("module.wasm").read_bytes()
 
-analysis: WasmAnalysis = disrobe.wasm_analyze(wasm_bytes)
+analysis: disrobe.WasmAnalysis = disrobe.wasm_analyze(wasm_bytes)
 import_count: int = analysis.import_count
 export_count: int = analysis.export_count
 func_count: int | None = analysis.func_count
 code_size_bytes: int | None = analysis.code_size_bytes
 has_dwarf: bool = analysis.has_dwarf
 
-detection: WasmDetection = disrobe.wasm_detect(wasm_bytes)
+detection: disrobe.WasmDetection = disrobe.wasm_detect(wasm_bytes)
 obfuscator: str | None = detection.obfuscator
 confidence: float | None = detection.confidence
 has_name_section: bool = detection.has_name_section
@@ -1190,25 +1296,30 @@ Detects <!-- m:js_bundlers -->11<!-- /m --> bundlers. The explicit target hint a
 An unrecognized hint string raises `DisrobeError`.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import JsDetection, JsUnminify, JsUnbundle
 
-source: str = open("main.js").read()
+source: str = Path("main.js").read_text(encoding="utf-8")
 
-detection: JsDetection = disrobe.js_detect(source)
+detection: disrobe.JsDetection = disrobe.js_detect(source)
 family: str | None = detection.family
 confidence: float | None = detection.confidence
 marker_count: int = detection.marker_count
 
-unminified: JsUnminify = disrobe.js_unminify(source)
+unminified: disrobe.JsUnminify = disrobe.js_unminify(source)
 recovered_source: str | None = unminified.source
 
-bundle_source: str = open("bundle.js").read()
-unbundled: JsUnbundle = disrobe.js_unbundle(bundle_source)
+bundle_source: str = Path("bundle.js").read_text(encoding="utf-8")
+unbundled: disrobe.JsUnbundle = disrobe.js_unbundle(bundle_source)
 module_count: int = unbundled.module_count
 bundler: str | None = unbundled.bundler
 
-unbundled_hinted: JsUnbundle = disrobe.js_unbundle(bundle_source, bundler="webpack5")
+unbundled_hinted: disrobe.JsUnbundle = disrobe.js_unbundle(
+    bundle_source, bundler="webpack5"
+)
 ```
 
 ### JavaScript report classes
@@ -1227,21 +1338,25 @@ catalog entries once Luau and GLua dialect detectors are included. IronBrew2
 differential.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import LuaDetection, LuaDecompilation, LuaDeobfuscation
 
-with open("chunk.luac", "rb") as fh:
-    bytecode: bytes = fh.read()
+bytecode: bytes = Path("chunk.luac").read_bytes()
 
-det: LuaDetection = disrobe.lua_detect(bytecode)
+det: disrobe.LuaDetection = disrobe.lua_detect(bytecode)
 lua_format: str | None = det.format
 
-decompiled: LuaDecompilation = disrobe.lua_decompile(bytecode)
+decompiled: disrobe.LuaDecompilation = disrobe.lua_decompile(bytecode)
 decompiled_source: str | None = decompiled.source
 fidelity: str | None = decompiled.fidelity
 warning_count: int = decompiled.warning_count
 
-deob: LuaDeobfuscation = disrobe.lua_deobfuscate(open("obf.lua").read(), authorize=True)
+deob: disrobe.LuaDeobfuscation = disrobe.lua_deobfuscate(
+    Path("obf.lua").read_text(encoding="utf-8"), authorize=True
+)
 obfuscator: str | None = deob.obfuscator
 deobfuscated: str | None = deob.deobfuscated
 fully_recovered: bool = deob.fully_recovered
@@ -1262,29 +1377,31 @@ recovered_string_count: int = deob.recovered_string_count
 <!-- m:go_typename_pct -->85%<!-- /m -->+ type-name recovery on stripped go1.26 fixtures; <!-- m:go_typename_count -->838 of 838<!-- /m --> measured, pinned by the gate.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import GoAnalysis, GoSymbols, GoPclntab, GarbleReport
 
-with open("binary", "rb") as fh:
-    go_bytes: bytes = fh.read()
+go_bytes: bytes = Path("binary").read_bytes()
 
-analysis: GoAnalysis = disrobe.go_analyze(go_bytes)
+analysis: disrobe.GoAnalysis = disrobe.go_analyze(go_bytes)
 image_kind: str | None = analysis.image_kind
 pclntab_version: str | None = analysis.pclntab_version
 buildversion: str | None = analysis.buildversion
 ptr_size: int | None = analysis.ptr_size
 
-symbols: GoSymbols = disrobe.go_symbols(go_bytes)
+symbols: disrobe.GoSymbols = disrobe.go_symbols(go_bytes)
 version_label: str | None = symbols.version_label
 function_count: int = symbols.function_count
 source_file_count: int = symbols.source_file_count
 package_count: int = symbols.package_count
 
-pclntab: GoPclntab = disrobe.go_pclntab(go_bytes)
+pclntab: disrobe.GoPclntab = disrobe.go_pclntab(go_bytes)
 version: str | None = pclntab.version
 func_count: int | None = pclntab.func_count
 
-garble: GarbleReport = disrobe.go_garble(go_bytes)
+garble: disrobe.GarbleReport = disrobe.go_garble(go_bytes)
 quality: str | None = garble.quality
 detection_score: int | None = garble.detection_score
 seed_recoverable: bool = garble.seed_recoverable
@@ -1304,16 +1421,20 @@ recovered_string_count: int = garble.recovered_string_count
 ## Ruby
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import RubyDetection, RubyAnalysis
 
-with open("hello.rb.enc", "rb") as fh:
-    ruby_bytes: bytes = fh.read()
+ruby_bytes: bytes = Path("hello.rb.enc").read_bytes()
 
-det: RubyDetection = disrobe.ruby_detect(ruby_bytes, source_path="hello.rb.enc")
+det: disrobe.RubyDetection = disrobe.ruby_detect(ruby_bytes, source_path="hello.rb.enc")
 flavor: str | None = det.flavor
 
-analysis: RubyAnalysis = disrobe.ruby_decompile(ruby_bytes, source_path="hello.rb.enc")
+analysis: disrobe.RubyAnalysis = disrobe.ruby_decompile(
+    ruby_bytes, source_path="hello.rb.enc"
+)
 ruby_flavor: str | None = analysis.flavor
 source_path: str | None = analysis.source_path
 input_len: int | None = analysis.input_len
@@ -1329,23 +1450,25 @@ input_len: int | None = analysis.input_len
 ## PHP
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import PhpDetection, PhpScan, PhpDecode
 
-with open("obfuscated.php", "rb") as fh:
-    php_bytes: bytes = fh.read()
+php_bytes: bytes = Path("obfuscated.php").read_bytes()
 
-det: PhpDetection = disrobe.php_detect(php_bytes)
+det: disrobe.PhpDetection = disrobe.php_detect(php_bytes)
 kind: str | None = det.kind
 confidence: str | None = det.confidence
 open_tag_offset: int | None = det.open_tag_offset
 has_halt_compiler: bool = det.has_halt_compiler
 
-scan: PhpScan = disrobe.php_scan(php_bytes)
+scan: disrobe.PhpScan = disrobe.php_scan(php_bytes)
 hit_count: int = scan.hit_count
 family_count: int = scan.family_count
 
-decoded: PhpDecode = disrobe.php_decode(php_bytes, max_depth=10)
+decoded: disrobe.PhpDecode = disrobe.php_decode(php_bytes, max_depth=10)
 php_source: str | None = decoded.source
 layer_count: int = decoded.layer_count
 residual_eval: bool = decoded.residual_eval
@@ -1362,23 +1485,28 @@ residual_eval: bool = decoded.residual_eval
 ## Shell
 
 ```python
-import disrobe
-from disrobe import BatchDeobReport, PowershellDetection, PowershellDeobfuscation
+from __future__ import annotations
 
-batch_script: str = open("dropper.bat").read()
-batch_result: BatchDeobReport = disrobe.batch_deobfuscate(batch_script, args=["/run"])
+from pathlib import Path
+
+import disrobe
+
+batch_script: str = Path("dropper.bat").read_text(encoding="utf-8")
+batch_result: disrobe.BatchDeobReport = disrobe.batch_deobfuscate(
+    batch_script, args=["/run"]
+)
 output: str | None = batch_result.output
 embedded_payload_count: int = batch_result.embedded_payload_count
 decrypted_stage_count: int = batch_result.decrypted_stage_count
 commands_emulated: int | None = batch_result.commands_emulated
 
-ps_script: str = open("obf.ps1").read()
-ps_det: PowershellDetection = disrobe.powershell_detect(ps_script)
+ps_script: str = Path("obf.ps1").read_text(encoding="utf-8")
+ps_det: disrobe.PowershellDetection = disrobe.powershell_detect(ps_script)
 obfuscator: str | None = ps_det.obfuscator
 ps_confidence: float | None = ps_det.confidence
 marker_count: int = ps_det.marker_count
 
-ps_deob: PowershellDeobfuscation = disrobe.powershell_deobfuscate(ps_script)
+ps_deob: disrobe.PowershellDeobfuscation = disrobe.powershell_deobfuscate(ps_script)
 ps_output: str | None = ps_deob.output
 level: str | None = ps_deob.level
 transformation_count: int = ps_deob.transformation_count
@@ -1400,21 +1528,23 @@ bytes by an input this repository commits. See [container docs](languages/contai
 full family list.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
-from disrobe import ContainerDetection, ContainerMembers, ContainerListing
 
-with open("archive.zip", "rb") as fh:
-    container_bytes: bytes = fh.read()
+container_bytes: bytes = Path("archive.zip").read_bytes()
 
-det: ContainerDetection = disrobe.container_detect(container_bytes)
+det: disrobe.ContainerDetection = disrobe.container_detect(container_bytes)
 detected: bool = det.detected
 kind: str | None = det.kind
 is_zip_family: bool = det.is_zip_family
 
-members: ContainerMembers = disrobe.container_members(container_bytes)
+members: disrobe.ContainerMembers = disrobe.container_members(container_bytes)
 fmt: str | None = members.format
 size: int | None = members.size
-listing: ContainerListing | None = members.listing
+listing: disrobe.ContainerListing | None = members.listing
 entry_count: int = members.entry_count
 ```
 
@@ -1430,40 +1560,40 @@ entry_count: int = members.entry_count
 Nothing is ever unpickled; the VM is symbolic.
 
 ```python
-import disrobe
-from disrobe import (
-    PickleDecompilation, PickleSafety, PickleTrace,
-    PicklePolyglot, PickleMlReport,
-)
+from __future__ import annotations
 
-with open("model.pkl", "rb") as fh:
-    pkl: bytes = fh.read()
+from pathlib import Path
+
+import disrobe
+
+pkl: bytes = Path("model.pkl").read_bytes()
 
 listing: str = disrobe.pickle_disasm(pkl)
 
-decompilation: PickleDecompilation = disrobe.pickle_decompile(pkl)
+decompilation: disrobe.PickleDecompilation = disrobe.pickle_decompile(pkl)
 pkl_source: str | None = decompilation.source
 
-safety: PickleSafety = disrobe.pickle_safety(pkl)
+safety: disrobe.PickleSafety = disrobe.pickle_safety(pkl)
 severity: str | None = safety.severity
 finding_count: int = safety.finding_count
 import_count: int = safety.import_count
 reduce_count: int | None = safety.reduce_count
 
-trace: PickleTrace = disrobe.pickle_trace(pkl)
+trace: disrobe.PickleTrace = disrobe.pickle_trace(pkl)
 protocol: int | None = trace.protocol
 memo_count: int | None = trace.memo_count
 max_stack_depth: int | None = trace.max_stack_depth
 global_ref_count: int = trace.global_ref_count
 trace_reduce_count: int | None = trace.reduce_count
 
-polyglot: PicklePolyglot = disrobe.pickle_polyglot(pkl)
+polyglot: disrobe.PicklePolyglot = disrobe.pickle_polyglot(pkl)
 is_pickle: bool = polyglot.is_pickle
 is_polyglot: bool = polyglot.is_polyglot
 kind_count: int = polyglot.kind_count
 
-with open("model.pt", "rb") as fh:
-    ml_report: PickleMlReport = disrobe.pickle_ml_detect(fh.read())
+ml_report: disrobe.PickleMlReport = disrobe.pickle_ml_detect(
+    Path("model.pt").read_bytes()
+)
 fmt: str | None = ml_report.format
 framing: str | None = ml_report.framing
 embedded_count: int = ml_report.embedded_count
@@ -1487,16 +1617,18 @@ embedded_count: int = ml_report.embedded_count
 ### `Instruction`
 
 ```python
-from disrobe import Instruction, InstructionFlow
+from __future__ import annotations
 
-instr: Instruction = Instruction(
+import disrobe
+
+instr: disrobe.Instruction = disrobe.Instruction(
     offset=0,
     mnemonic="mov",
     operands=["rax", "rbx"],
     bytes=b"\x48\x89\xd8",
 )
 instr.branch_target = None
-flow: InstructionFlow = instr.flow
+flow: disrobe.InstructionFlow = instr.flow
 text: str = instr.text()
 ```
 
@@ -1513,9 +1645,11 @@ text: str = instr.text()
 ### `Symbol`
 
 ```python
-from disrobe import Symbol, SymbolKind
+from __future__ import annotations
 
-sym: Symbol = Symbol(address=0x1000, name="entry", kind="function")
+import disrobe
+
+sym: disrobe.Symbol = disrobe.Symbol(address=0x1000, name="entry", kind="function")
 sym.name = "main"
 sym.kind = "export"
 ```
@@ -1529,31 +1663,33 @@ sym.kind = "export"
 ### `CodeObject`
 
 ```python
-import disrobe
-from disrobe import CodeObject, Instruction, Symbol
+from __future__ import annotations
 
-with open("module.dr", "rb") as fh:
-    co: CodeObject = CodeObject.from_dr(fh.read())
+from pathlib import Path
+
+import disrobe
+
+co: disrobe.CodeObject = disrobe.CodeObject.from_dr(Path("module.dr").read_bytes())
 
 instruction_count: int = co.instruction_count
 symbol_count: int = co.symbol_count
 source_hash: str = co.source_hash
 produced_by: str = co.produced_by
 
-instrs: list[Instruction] = co.instructions
-syms: list[Symbol] = co.symbols
+instrs: list[disrobe.Instruction] = co.instructions
+syms: list[disrobe.Symbol] = co.symbols
 metadata: dict[str, str] = co.metadata
 capabilities: list[str] = co.capabilities
-llm_bundle: dict[str, object] | None = co.llm
 
-new_sym: Symbol = Symbol(address=0x2000, name="renamed_fn", kind="function")
+new_sym: disrobe.Symbol = disrobe.Symbol(
+    address=0x2000, name="renamed_fn", kind="function"
+)
 co.add_symbol(new_sym)
 co.set_metadata("analysis", "patched")
 co.add_capability("NETWORK_CONNECT", 1)
 
 fresh_dr: bytes = co.to_dr()
-with open("module_patched.dr", "wb") as fh:
-    fh.write(fresh_dr)
+Path("module_patched.dr").write_bytes(fresh_dr)
 ```
 
 `CodeObject.from_dr` parses a Disasm- or Raw-rung `.dr` envelope. `to_dr` produces a

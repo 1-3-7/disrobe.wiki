@@ -33,18 +33,20 @@ disrobe pickle ml-detect model.bin
 The same static suite is available as a library. Nothing is ever unpickled.
 
 ```python
+from __future__ import annotations
+
+from pathlib import Path
+
 import disrobe
 from disrobe import PickleSafety
 
-with open("model.pkl", "rb") as fh:
-    payload: bytes = fh.read()
-
+payload: bytes = Path("model.pkl").read_bytes()
 safety: PickleSafety = disrobe.pickle_safety(payload)
 
-severity: str | None = safety.severity          # "benign" | "suspicious" | "overtly_malicious"
-finding_count: int   = safety.finding_count
-reduce_count: int    = safety.reduce_count
-listing: str         = disrobe.pickle_disasm(payload)
+severity: str | None = safety.severity
+finding_count: int = safety.finding_count
+reduce_count: int | None = safety.reduce_count
+listing: str = disrobe.pickle_disasm(payload)
 ```
 
 ## Coverage and fidelity
