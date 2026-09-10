@@ -2,7 +2,9 @@
 
 Disrobe uses five intermediate representations, from original bytes to rendered source. A recovery can use several rungs or stop at one. Unpackers commonly transform raw bytes into another raw artifact; passes do not have to visit each rung in order.
 
-![Five representations from bytes to source](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/ir-ladder.png)
+[![Five representations from bytes to source](https://raw.githubusercontent.com/1-3-7/disrobe/main/docs/src/assets/ir-ladder.png)](./assets/ir-ladder.png)
+
+[Open the full-size IR diagram](./assets/ir-ladder.png).
 
 The shared `disrobe-ir` enum defines `Rung::{Raw, Disasm, Mir, Hir, Surface}`. Individual backends choose the representations needed for their supported inputs.
 

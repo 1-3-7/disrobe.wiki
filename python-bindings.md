@@ -280,8 +280,9 @@ print(full_plan_json)
 
 `auto` runs the chain detector against raw bytes and returns a `ChainReport`
 carrying the full `chain.json` plan the CLI produces; it does not write stage
-outputs to disk. `max_depth` must be 1-16; out-of-range values raise
-`DisrobeError`. The registered pass tree covers pyarmor, pyinstaller, nuitka,
+outputs to disk. `max_depth` must be 1-16. Other values in the unsigned-byte
+range raise `DisrobeError`; values below 0 or above 255 raise `OverflowError`.
+The registered pass tree covers pyarmor, pyinstaller, nuitka,
 py-decompile, py-deob, container, js, jvm, dotnet, wasm, mobile, swift-objc,
 and the native packer detector.
 

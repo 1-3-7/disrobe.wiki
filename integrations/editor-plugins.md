@@ -48,7 +48,9 @@ code --install-extension disrobe.vsix --force
 
 Reload VS Code after installation. You can also choose **Extensions: Install from VSIX** and select `disrobe.vsix`. Local installation requires no Marketplace account.
 
-The extension activates automatically and starts `disrobe serve --stdio` as an LSP daemon when `disrobe.lsp.enable` is `true` (the default). All commands appear under the `disrobe` category in the Command Palette and in the editor right-click context menu.
+The extension activates automatically and starts `disrobe serve --stdio` when `disrobe.lsp.enable` is `true` (the default). This requires a Disrobe build with the `server` feature. Set the option to `false` to use only the CLI commands.
+
+All commands appear under the `disrobe` category in the Command Palette. The seven file-analysis commands also appear in the editor right-click menu for files on disk. They read the saved file, so save pending edits before running them.
 
 **Settings:**
 
@@ -59,7 +61,7 @@ The extension activates automatically and starts `disrobe serve --stdio` as an L
 | `disrobe.lsp.trace` | `"off"` | LSP trace level: `off`, `messages`, or `verbose`. |
 | `disrobe.auto.outDir` | `""` | Output directory for `disrobe auto`. |
 
-**Commands (via Command Palette or right-click context menu):**
+**Commands:**
 
 | Command | Description |
 |---|---|
