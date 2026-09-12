@@ -53,7 +53,7 @@ listing: str = disrobe.pickle_disasm(payload)
 
 The graph the symbolic VM builds is rendered back to re-executable Python, and the reduce protocol's `listitems` and `dictitems` extension streams are modeled, not dropped. That is what lets `collections.deque`, `OrderedDict`, and `defaultdict` reconstruct: a `REDUCE` that builds the container is followed by the item stream, which `disrobe` re-emits through `extend`/`__setitem__` helpers so the rebuilt object is populated exactly as the original was, without ever running the pickle.
 
-A committed differential oracle proves this against real CPython. It pickles a corpus spanning primitives, containers, cyclic and shared references, `__reduce__` objects, and the collection types above across every protocol (0 through 5), reconstructs each with `disrobe`, and re-executes the reconstruction under a real interpreter to check it rebuilds a deep-equal object. Every case that is not a proven information-theoretic ceiling re-executes equivalently, a 100% floor a CI gate enforces wherever a CPython interpreter is present.
+The [reconstruction benchmark](https://github.com/1-3-7/disrobe/blob/main/evidence/results/pickle-roundtrip.md) covers generated fixtures across protocols 0 through 5: primitives, containers, cyclic and shared references, `__reduce__` objects, and the collection types above. CPython loads each original fixture and executes its reconstructed program; <!-- m:pickle_roundtrip_frac -->470 / 470<!-- /m --> reconstructed fixtures pass the comparison checks. These include type and value comparisons and identity checks for shared and cyclic container cases. These are trusted test fixtures. Disrobe's inspection and reconstruction commands do not execute their inputs.
 
 `disrobe pickle safety` grades a stream into one of three severity tiers. Each finding is tagged with a confidence tier so a reviewer can tell a certain hit from an inference.
 
@@ -74,5 +74,5 @@ The report also surfaces the resolved import list, the `REDUCE` count, and the u
 ## Limits
 
 - Nothing is executed, by design: a `GLOBAL` records a reference without importing the module and a `REDUCE` records an application without calling it. The report tells you what a load would do; it is not the loaded object.
-- The cases outside the differential corpus's 100% floor are proven information-theoretic ceilings: what they need in order to rebuild is not in the stream.
+- Reconstruction may require a runtime `copyreg` registry, out-of-band buffers, persistent IDs, or importable modules that the stream does not contain. The 470-fixture benchmark does not cover those dependencies.
 - A `pattern_inferred` or `context_dependent` finding is a shape, not a signature match. Treat it as a lead for review rather than a verdict.

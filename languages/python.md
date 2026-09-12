@@ -97,10 +97,10 @@ Each band uses the same normalized opcode-structure comparison and pinned module
 
 | Band | Interpreter | Recovered | Rate | Modules | Enforced on |
 |---|---|---|---|---|---|
-| 3.10 | CPython <!-- m:py_band_310_interpreter -->3.10.20<!-- /m --> | <!-- m:py_band_310_frac -->5227 / 5458<!-- /m --> code objects | <!-- m:py_band_310_rate -->95.76%<!-- /m --> | <!-- m:py_band_310_modules -->161<!-- /m --> | push, tag, schedule |
-| 3.11 | CPython <!-- m:py_band_311_interpreter -->3.11.15<!-- /m --> | <!-- m:py_band_311_frac -->5433 / 5638<!-- /m --> code objects | <!-- m:py_band_311_rate -->96.36%<!-- /m --> | <!-- m:py_band_311_modules -->172<!-- /m --> | tag, schedule |
+| 3.10 | CPython <!-- m:py_band_310_interpreter -->3.10.20<!-- /m --> | <!-- m:py_band_310_frac -->5229 / 5458<!-- /m --> code objects | <!-- m:py_band_310_rate -->95.80%<!-- /m --> | <!-- m:py_band_310_modules -->161<!-- /m --> | push, tag, schedule |
+| 3.11 | CPython <!-- m:py_band_311_interpreter -->3.11.15<!-- /m --> | <!-- m:py_band_311_frac -->5442 / 5638<!-- /m --> code objects | <!-- m:py_band_311_rate -->96.52%<!-- /m --> | <!-- m:py_band_311_modules -->172<!-- /m --> | tag, schedule |
 | 3.12 | CPython <!-- m:py_band_312_interpreter -->3.12.13<!-- /m --> | <!-- m:py_band_312_frac -->5420 / 5659<!-- /m --> code objects | <!-- m:py_band_312_rate -->95.77%<!-- /m --> | <!-- m:py_band_312_modules -->177<!-- /m --> | push, tag, schedule |
-| 3.13 | CPython <!-- m:py_band_313_interpreter -->3.13.14<!-- /m --> | <!-- m:py_band_313_frac -->5731 / 5966<!-- /m --> code objects | <!-- m:py_band_313_rate -->96.06%<!-- /m --> | <!-- m:py_band_313_modules -->190<!-- /m --> | push, tag, schedule |
+| 3.13 | CPython <!-- m:py_band_313_interpreter -->3.13.14<!-- /m --> | <!-- m:py_band_313_frac -->5732 / 5966<!-- /m --> code objects | <!-- m:py_band_313_rate -->96.07%<!-- /m --> | <!-- m:py_band_313_modules -->190<!-- /m --> | push, tag, schedule |
 | 3.14 | CPython <!-- m:py_band_314_interpreter -->3.14.5<!-- /m --> | <!-- m:py_band_314_frac -->6077 / 6286<!-- /m --> code objects | <!-- m:py_band_314_rate -->96.67%<!-- /m --> | <!-- m:py_band_314_modules -->200<!-- /m --> | no band gate, mirrored |
 | 3.15 | CPython <!-- m:py_band_315_interpreter -->3.15.0b4<!-- /m --> | <!-- m:py_band_315_frac -->6227 / 6480<!-- /m --> code objects | <!-- m:py_band_315_rate -->96.09%<!-- /m --> | <!-- m:py_band_315_modules -->199<!-- /m --> | tag, schedule |
 | 1.0 to 3.7 | matching legacy interpreter when available | <!-- m:py_legacy_frac -->150 / 191<!-- /m --> fixtures | floor, not a measured rate | not applicable | tag, schedule |
