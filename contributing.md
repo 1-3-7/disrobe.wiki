@@ -93,6 +93,10 @@ Every capability claim must be backed by a fixture in `corpus/` and a passing te
 
 Test recovery against independently produced corpus artifacts and the upstream format specification. Hand-built fixtures should cover boundaries and failure cases as well. Record the input versions, recovered members, and remaining losses; distinguish detection from recovery in the command output and documentation.
 
+## Contributor license
+
+Contributions are accepted only under the [Disrobe Contributor Assignment and License Agreement](https://github.com/1-3-7/disrobe/blob/main/CONTRIBUTING-LICENSE.md), which implements Section 6 of the [LICENSE](https://github.com/1-3-7/disrobe/blob/main/LICENSE). Before a pull request can be merged, post the complete acceptance statement from that agreement as a comment on the pull request, from the account that authored the commits it covers. Opening a pull request grants no rights in Disrobe beyond the LICENSE.
+
 ## Reporting bugs
 
 Generate an environment report to attach to an issue:
