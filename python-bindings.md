@@ -809,7 +809,7 @@ See also [Python decompiler](languages/python) for the full decompiler design.
 Decompiles a `.pyc` with its header to source. Normalized opcode-structure agreement
 on the fixed 574-module CPython 3.14 core population is
 <!-- m:py_stdlib_full_pct -->95.18%<!-- /m --> (<!-- m:py_stdlib_full_count -->17396 of 18276<!-- /m --> code objects); the pinned
-200-module corpus is <!-- m:py_stdlib_pinned_pct -->96.67%<!-- /m --> (<!-- m:py_stdlib_pinned_count -->6077 of 6286<!-- /m -->, regression threshold 96.67%). Legacy CPython
+200-module corpus is <!-- m:py_stdlib_pinned_pct -->96.69%<!-- /m --> (<!-- m:py_stdlib_pinned_count -->6078 of 6286<!-- /m -->, regression threshold 96.69%). Legacy CPython
 1.0-3.7: the regression threshold is <!-- m:py_legacy_pct -->78.5%<!-- /m -->,
 or <!-- m:py_legacy_count -->150 of 191<!-- /m --> fixtures, checked through recompiled bytecode or structural token comparison.
 
@@ -1558,8 +1558,8 @@ transformation_count: int = ps_deob.transformation_count
 ## Containers
 
 <!-- m:containers_formats -->103<!-- /m --> container families are detected. Of these, 102 carry a generic in-tree extractor and LUKS1 carries a bounded raw-volume-key extraction route.
-<!-- roster-breadth:containers-exercised -->42<!-- /roster-breadth --> of them are driven to member
-bytes by an input this repository commits. See [container docs](languages/containers) for the
+<!-- roster-breadth:containers-exercised -->28<!-- /roster-breadth --> of them write member bytes
+from a committed input that match an independent extractor. See [container docs](languages/containers) for the
 full family list.
 
 ```python

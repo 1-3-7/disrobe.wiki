@@ -4,7 +4,7 @@ Install `disrobe` from **GitHub Releases** or build the CLI from source. GitHub 
 
 ## Prebuilt binaries (recommended)
 
-Each tagged release includes prebuilt binaries for the common targets, alongside `SHA256SUMS`, a cosign keyless signature bundle per archive, a GitHub build-provenance attestation, and a CycloneDX SBOM. See [Security](security#verifying-release-artifacts) for artifact verification.
+Each tagged release includes prebuilt binaries for the common targets, alongside `SHA256SUMS`, a cosign keyless signature bundle per archive, a GitHub build-provenance attestation, and a CycloneDX SBOM. See [SECURITY.md](https://github.com/1-3-7/disrobe/blob/main/SECURITY.md#sigstore-transparency-log) for artifact verification.
 
 | OS | Architectures |
 |---|---|
@@ -107,7 +107,7 @@ disrobe <pass> --help      # drill into any pass, e.g. `disrobe py --help`
 
 ## Optional external backends
 
-Disrobe includes its own recovery engines for native code and the supported bytecode languages. External backends add rendering and analysis paths: Ghidra for native decompilation; CFR, Vineflower, Procyon, and JADX for JVM and Android inputs; ILSpy, dnSpy, dnSpyEx, and de4dot for .NET. Backend selection is command-specific. In particular, JVM and .NET `--backend auto` can invoke an installed tool; the corresponding JVM and .NET `disrobe auto` passes use their in-process engines. Recompilation checks have separate compiler/interpreter prerequisites, as listed above.
+Disrobe includes its own recovery engines for native code and the supported bytecode languages. External backends add rendering and analysis paths: Ghidra for native decompilation; CFR, Vineflower, Procyon, and JADX for JVM and Android inputs; ILSpy, dnSpy, dnSpyEx, and de4dot for .NET. Backend selection is command-specific. JVM and .NET decompilation invoke an installed tool only when `--backend` names it; the JVM and .NET `disrobe auto` passes use their in-process engines. Recompilation checks have separate compiler/interpreter prerequisites, as listed above.
 
 Probe what is installed and what is missing:
 

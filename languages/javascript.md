@@ -11,6 +11,7 @@
 | Reverser library | JS-Confuser (string encoding/compression, dispatcher, flatten, opaque predicates, RGF, shuffle, variable masking, locks and integrity) and Jscrambler template reversals; Arxan-JS, JSDefender, and PACE protector detectors |
 | Esoteric encoders | jsfuck, JJEncode, AAEncode, JSFiretruck, Dean Edwards Packer, atob/eval indirection |
 | Renaming | `--rename` (hex idents to `var_N`) and `--rename-scope-aware` (oxc_semantic, conflict-checked) |
+| TypeScript helpers (`--unminify`) | `__awaiter` with `__generator` (inline, `tslib` namespace, or renamed), identified by helper body shape, rewritten to `async`/`await`: 41 of 41 async functions across 9 authored programs compiled by tsc 6.0.3 for ES5 and ES2015, and for the ES2015 output after terser 5.51.2 compress and compress-plus-mangle; 3 of 41 for terser-minified ES5 state machines. Node output of every rewritten program matches the compiled original |
 | Bundlers | Webpack 4/5, Vite, Rollup, Rolldown, esbuild, Turbopack, Bun, Browserify, Parcel, SystemJS, AMD |
 | Packaged runtimes | V8 cached-data `.jsc` (bytenode), Node SEA blobs, nexe, nw.js zip-suffix, Electron `.asar` |
 | Compiled webview hosts | Electron ASAR plus embedded Tauri and Wails frontend trees through the direct `webview` command |
@@ -30,7 +31,7 @@ disrobe webview desktop.exe --out frontend/    # Electron, Tauri, or Wails asset
 
 Use `js v8` to inspect a packaged JavaScript runtime and `webview` to recover the shipped frontend tree from a desktop binary. The standard CLI also routes supported desktop layouts through `auto`. See [Webview desktop frontends](languages/webview).
 
-The default `deob` path runs string-array recovery and writes a `detection.json` sidecar naming the matched family. `--full` runs the complete obfuscator.io reversal pipeline and records per-stage statistics in a `pipeline.json` (string-array call sites inlined, dispatch blocks collapsed, opaque predicates folded, packed blocks expanded). `--legacy jsobfu|jscrambler-free|auto` targets the older families; `--unminify` adds the `!0`/`void 0`/string-concat peepholes.
+The default `deob` path runs string-array recovery and writes a `detection.json` sidecar naming the matched family. `--full` runs the complete obfuscator.io reversal pipeline and records per-stage statistics in a `pipeline.json` (string-array call sites inlined, dispatch blocks collapsed, opaque predicates folded, packed blocks expanded). `--legacy jsobfu|jscrambler-free|auto` targets the older families; `--unminify` adds constant folding and the AST unminify rules (`!0` to `true`, `void 0` to `undefined` where `undefined` is not shadowed, bracket to dot access, string concatenation).
 
 For Rust callers, `AstRuleId::AsyncRestore` is a selector-compatibility no-op: Babel-style async wrappers are preserved. Any call carrying an exact Babel async-helper specifier quarantines the entire AST and preset-env pass, without assuming the callee is CommonJS `require`. `AstRuleId::ArgumentSpread` and `AstRuleId::TemplateLiteral` are disabled-by-default selector-compatibility no-ops, with stable zero-valued report counters. `AstRuleId::RegeneratorRestore` is a disabled-by-default selector-compatibility no-op with a stable zero-valued report counter; regenerator state machines are preserved. `undo_preset_env` keeps `helpers_removed` empty and its spread, class, and async counters at zero; it currently reports only AST-proven optional-chain and nullish-coalescing restoration.
 
@@ -44,5 +45,6 @@ For `.jsc`, Disrobe recovers user strings and structure and detects serializer v
 
 ## Limits
 
-- `.jsc` internalized identifiers (most variable and property names, for example `console` and `log`) are serialized as references into V8's read-only snapshot heap, not as inline bytes in the `.jsc`. Resolving them needs the exact V8 binary's RO heap. `disrobe` reports that as a lossy-internalized-roots boundary rather than fabricating past it.
-- For V8 snapshots `disrobe` reports a `SnapshotDeserializeWall`: the format prevents full bytecode recovery, so it scrapes the string pool (tunable via `--scrape-min`) and states the boundary rather than fabricating past it.
+- `.jsc` internalized identifiers (most variable and property names, for example `console` and `log`) are serialized as references into V8's read-only snapshot heap, not as inline bytes in the `.jsc`. Resolving them needs the exact V8 binary's RO heap. `disrobe` reports that as a lossy-internalized-roots boundary and does not decode past it.
+- TypeScript `async` recovery assumes the global `Promise` is the built-in one when the module runs. A module that visibly rebinds `Promise` is left compiled; a replacement installed by another script (for example zone.js) is outside a single-file check. State-machine shapes the rule cannot prove equivalent, such as terser's conditional instruction returns, also stay compiled.
+- For V8 snapshots `disrobe` reports a `SnapshotDeserializeWall`: the format prevents full bytecode recovery, so it scrapes the string pool (tunable via `--scrape-min`) and states the boundary; it does not decode past it.

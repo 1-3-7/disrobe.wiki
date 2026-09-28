@@ -1,6 +1,82 @@
 # Command reference
 
-The authoritative source is always `disrobe <command> --help` for the binary you are running. This page maps the public command surface. Output paths and `--emit` support are command-specific; see the [global flags](cli/global-flags) for the options parsed at the top level.
+`disrobe <command> --help` is authoritative for the binary you are running; the surface changes with optional build features. This page maps the public command surface: how commands are shaped, the command groups and integrations, then every command by ecosystem. Output paths and `--emit` support are command-specific; the [global flags](cli/global-flags) page covers the options parsed at the top level.
+
+Recovery support varies by format, version and backend. The language guides list supported variants and limitations; chain reports identify unsupported constructs in your input.
+
+## Command shape
+
+Ecosystem command families nest an action:
+
+```sh
+disrobe <pass> <action> <input> [--out <path>] [flags]
+```
+
+Other operations take their arguments directly, for example `auto`, `scan`, `query`, `taint`, `extract`, `webview` and `report`. Unambiguous prefixes resolve: `disrobe dec ...` works when only one subcommand starts with `dec`.
+
+```sh
+disrobe --help                # every subcommand
+disrobe <pass> --help         # actions and flags for one pass, e.g. `disrobe py --help`
+disrobe passes                # direct recovery families plus auto-chain pass IDs
+disrobe catalog [ecosystem]   # supported families and recovery tiers
+disrobe explain DR-CLI-0030   # look up any error code
+```
+
+The standard recovery loop:
+
+```sh
+disrobe auto input.bin --out recovered/ --capture-stages
+disrobe context --out recovered/
+```
+
+## Output formats
+
+The CLI accepts these global output flags. A command can reject a format that does not fit its output contract:
+
+| Flag | Output |
+|---|---|
+| (default) | Human-readable text |
+| `--json` | A single structured JSON document |
+| `--ndjson` | Newline-delimited JSON (streaming) |
+| `--sarif` | SARIF 2.1.0, for GitHub code scanning and other SARIF consumers |
+
+```sh
+disrobe scan firmware.bin --sarif > findings.sarif
+```
+
+`detect` also supports JSON, NDJSON and SARIF. Its structured output includes each matching detector, confidence score and signature markers. SARIF records use note severity and identify the input file; a format detection alone does not establish a vulnerability.
+
+## Command groups
+
+| Group | Root commands | Detailed guide |
+|---|---|---|
+| Automatic recovery and provenance | `auto`, `chain`, `context`, `status`, `report`, `diff`, `guard` | [chain](chain), [reading a result](reading-a-result), [reports](cli/report) |
+| Static triage and reporting | `scan`, `ioc`, `indicators`, `frisk`, `strings`, `behavior`, `identify`, `detect`, `catalog`, `capabilities`, `taint`, `vulnmatch` | [catalog](catalog), [Frisk](frisk), [forensics safety](forensics-safety) |
+| Containers and webview assets | `extract`, `webview` | [containers](languages/containers), [webview](languages/webview) |
+| Python and packaging | `py`, `pyarmor`, `pyinstaller`, `pyfreeze` (experimental), `nuitka` | [Python](languages/python) |
+| JavaScript and WebAssembly | `js`, `wasm` | [JavaScript](languages/javascript), [WebAssembly](languages/wasm) |
+| Native analysis and recovery | `native`, `macho`, `go`, `swift`, `as3`, `semdiff` | [native](languages/native), [decompile](languages/native-decompile), [unpack](languages/native-unpack), [Go](languages/go), [Swift](languages/swift), [AS3](languages/as3) |
+| JVM, .NET, and mobile | `jvm`, `apk`, `dotnet`, `hermes`, `flutter`, `mobile` | [JVM and Android](languages/jvm-android), [.NET](languages/dotnet), [mobile](languages/mobile) |
+| Script and bytecode languages | `lua`, `php`, `shell`, `ruby`, `beam`, `pickle` | [Lua](languages/lua), [PHP](languages/php), [shell](languages/shell), [Ruby](languages/ruby), [BEAM](languages/beam), [pickle](languages/pickle) |
+| Structured artifacts and query | `envelope`, `verify`, `query`, `yara`, `annot`, `rename` | [envelopes](envelope), [query](query) |
+| Project tooling and service | `serve`, `plugin`, `init`, `config`, `passes`, `doctor`, `install`, `install-deps`, `self-update`, `completions`, `man`, `explain`, `bug-report` | [service](cli/serve), [config](cli/config), [plugins](cli/plugin), [LLM sidecar](llm-sidecar) |
+| Public collection | `prowl` | [forensics safety](forensics-safety) |
+
+## Public integrations
+
+| Integration | Entry point | Detailed guide |
+|---|---|---|
+| Rust library | core types and the pass registry | [Library APIs](library) |
+| Python bindings | `import disrobe` | [Python bindings](python-bindings) |
+| MCP over stdio | `disrobe-mcp` or `disrobe serve --mcp` | [MCP](integrations/mcp) |
+| HTTP, gRPC, and LSP | `disrobe serve` | [service](cli/serve) |
+| GitHub Action | `action.yml` | [GitHub Action](integrations/github-action) |
+| Editor plugins | VS Code, IDA, Ghidra, Binary Ninja | [editor plugins](integrations/editor-plugins) |
+| Browser playground | browser UI and compiled Wasm worker | [playground](playground) |
+| pre-commit hook | hook ID `disrobe` | [pre-commit](integrations/pre-commit) |
+| LLM sidecar | `disrobe init --ide` | [LLM sidecar](llm-sidecar) |
+
+Nested commands are listed by ecosystem below. For measurements and their limits, start with the [evidence index](https://github.com/1-3-7/disrobe/blob/main/evidence/README.md).
 
 ## Python
 
@@ -36,14 +112,14 @@ The authoritative source is always `disrobe <command> --help` for the binary you
 
 | Command | Purpose |
 |---|---|
-| `disrobe jvm decompile <class\|jar\|dex\|apk>` | Run the in-house classfile, jar, DEX, or APK recovery path and optionally invoke an installed backend selected by `--backend auto\|cfr\|vineflower\|procyon\|jd\|krakatau\|jadx\|dex2-jar`. `auto` chooses an applicable installed backend when one is available. Jar, DEX, and APK inputs emit in-house source by default; classfiles require `--emit source`. For a standalone DEX, `--format ghidra\|ida\|json` also writes its class, method, and field identifiers through the shared symbol exporter. The script formats find each original owner, member name, and descriptor in the loaded DEX database before applying the replacement name. IDAPython class renames require IDA 9.4 or later; method and field renames use older DEX record APIs. |
+| `disrobe jvm decompile <class\|jar\|dex\|apk>` | Run the in-house classfile, jar, DEX, or APK recovery path, and an installed external decompiler only when `--backend cfr\|vineflower\|procyon\|jd\|krakatau\|jadx\|dex2-jar` names it. Every input emits in-house source by default. A named backend that is missing or does not fit the input format fails. For a standalone DEX, `--format ghidra\|ida\|json` also writes its class, method, and field identifiers through the shared symbol exporter. The script formats find each original owner, member name, and descriptor in the loaded DEX database before applying the replacement name. IDAPython class renames require IDA 9.4 or later; method and field renames use older DEX record APIs. |
 | `disrobe jvm dex2-jar <dex>` | Translate a standalone DEX to deterministic `.class` files and `classes.jar` with Disrobe's in-house translator. This command does not invoke `d2j-dex2jar`; `disrobe jvm decompile <dex> --backend dex2-jar` remains the separate external-backend route. |
 | `disrobe jvm extract <jar\|apk>` | Extract container + dump classfile inventory. |
 | `disrobe jvm backends` | Report JVM/Android backends on PATH. |
 | `disrobe jvm retrace` | Retrace an obfuscated stack frame back to class/method/line through a ProGuard/R8 `mapping.txt` (`--mapping`, `--class`, `--method`, `--line`). |
 | `disrobe jvm jni <class\|jar\|dex\|apk\|aab\|aar\|apks\|oat>` | Link declared `native` methods across the DEX/classfile <-> `.so`/`.dll`/`.dylib` JNI boundary: static `Java_` symbol matching, `RegisterNatives` triple recovery, and C prototype emission. `--native <LIB>` supplies a native library, or a split `.apk`/`.apks`, for a bare class/jar/dex/oat (repeatable); a self-contained apk/aab/aar/apks carries its own. An `.aar` scans `jni/<abi>/*.so` and its nested `classes.jar`. A raw `.oat` file locates its single embedded dex through the OAT header; a multi-dex `.oat` is refused rather than guessed. `--json` for machine output. |
 | `disrobe apk <apk>` | Decode the binary AndroidManifest.xml, map resource ids to names, dump each signer certificate's SHA-256, and link the embedded DEX against its embedded native libraries (the same JNI surface `jvm jni` prints). `--out <DIR>` writes the decoded manifest and resource table to disk. |
-| `disrobe dotnet decompile <dll\|exe>` | Run the in-house CIL decompiler and optionally invoke `--backend auto\|ilspy\|dnspy\|dnspy-ex\|de4dot`. If a requested tool is unavailable, the current selector falls back to the first installed backend in the auto order. `--language csharp\|fsharp\|vbnet` selects the in-house surface language. |
+| `disrobe dotnet decompile <dll\|exe>` | Run the in-house CIL decompiler, and an installed external decompiler only when `--backend ilspy\|dnspy\|dnspy-ex\|de4dot` names it. A named backend that is not installed fails. `--language csharp\|fsharp\|vbnet` selects the in-house surface language. |
 | `disrobe dotnet deobfuscate\|peel <dll\|exe>` | Detect the .NET protector and peel it: decrypt resources, recover constants/strings, classify renamable identifiers, strip watermarks. `--protector <name>` forces one. |
 | `disrobe dotnet analyze <dll>` | PE/CLR metadata, protector detection, R2R + NativeAOT probe. |
 | `disrobe dotnet native-aot <image>` | Recover NativeAOT names, types, method boundaries and managed signatures. Takes a PE, ELF or Mach-O image, not a managed assembly. |
@@ -132,7 +208,7 @@ The authoritative source is always `disrobe <command> --help` for the binary you
 
 | Command | Purpose |
 |---|---|
-| `disrobe init [--ide <flavor>] [--force]` | Scaffold a `.disrobe/` workspace and optional editor settings. |
+| `disrobe init [--ide <flavor>] [--force]` | Scaffold a `.disrobe/` workspace and optional editor settings. It refuses, naming the files and writing nothing, when any file it would write already exists; `--force` overwrites them. Always: `.disrobe/AGENTS.md`, `.disrobe/manifest.json`. `--ide claude` adds `.claude/settings.json`, `.claude/commands/disrobe-{verify,status,rename,diff}.md`, `.disrobe/skills/<pack>/SKILL.md` for verify-decompilation, recover-symbol-names, reconstruct-imports, confidence-audit, escalate-to-dynamic, diff-against-pypi and patch-and-roundtrip, and `.cursorrules`, `.windsurfrules` and `CLAUDE.md` linked to `.disrobe/AGENTS.md`. `--ide cursor`, `windsurf` and `aider` add `.cursorrules`, `.windsurfrules` or `.aider.conf.yml`. |
 | `disrobe config [show]` | Print the resolved `.disrobe.toml` config (honors `--json`). See [project configuration](cli/config). |
 | `disrobe config init [--out <path>] [--force]` | Write a documented `.disrobe.toml` template. |
 | `disrobe annot refresh\|regenerate` | Rebuild a symbol annotation file. |
@@ -149,4 +225,20 @@ The authoritative source is always `disrobe <command> --help` for the binary you
 | `disrobe completions <shell> [--install] [--rc-file <PATH>]` | Generate shell completions (bash, zsh, fish, PowerShell, elvish). |
 | `disrobe man [--out <dir>]` | Generate man pages (one `.1` per subcommand). |
 | `disrobe bug-report [--out <PATH\|->]` | Collect environment, manifests, and tooling versions into a markdown bug report. |
-| `disrobe self-update [--check-only] [--dry-run]` | Print self-update guidance (source-only distribution; no network by default). |
+| `disrobe self-update [--check-only] [--dry-run]` | Print update guidance: download the release archive from GitHub Releases (no network by default). |
+
+## Run the examples
+
+Watch the [chaptered CLI walkthrough](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/watch.html) and read its [command transcript](https://1-3-7.github.io/disrobe/latest/assets/walkthrough/transcript.txt). The recording shows native unpacking, indicator extraction, automatic recovery, Lua, WebAssembly, and recovered source.
+
+The [feature capture](https://github.com/1-3-7/disrobe/blob/main/docs/demo/features.json) records twelve commands and their output. It extracts three known indicators with their byte offsets, round-trips two ZIP members, recovers all 73,160 original code bytes from a UPX-packed greeting, decodes an APK manifest, compares a recovered Lua greeting with its baseline, and verifies an envelope before and after a one-byte payload change.
+
+From the repository root, reproduce it with a full CLI build, Python 3.14 and Lua 5.1:
+
+```sh
+node docs/demo/capture-features.mjs --binary /path/to/disrobe --python /path/to/python --lua /path/to/lua
+```
+
+The [Wasm quickstart](https://github.com/1-3-7/disrobe/blob/main/docs/demo/quickstart.json), [Python project example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/sidecar.json), and [service examples](https://github.com/1-3-7/disrobe/blob/main/docs/demo/services.json) cover automatic recovery, project briefs and the MCP, HTTP, gRPC and LSP interfaces. Each record names its inputs and binary so results can be compared across builds.
+
+The [public-collection example](https://github.com/1-3-7/disrobe/blob/main/docs/demo/public-collection.json) retrieves four archived `example.org` URLs from the [Common Crawl index](https://index.commoncrawl.org/). It queries one archive, caps output at ten URLs, and makes no requests to the archived pages.

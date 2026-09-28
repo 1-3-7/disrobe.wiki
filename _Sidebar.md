@@ -4,7 +4,6 @@
 - [Installation](installation)
 - [Quickstart](quickstart)
 - [Reading a result](reading-a-result)
-- [Capability map](capabilities)
 
 **Architecture**
 - [Overview](architecture)
@@ -43,7 +42,6 @@
 - [Containers and archives](languages/containers)
 
 **Reference**
-- [CLI overview](cli/overview)
 - [Global flags](cli/global-flags)
 - [Command reference](cli/reference)
 - [Project configuration](cli/config)
