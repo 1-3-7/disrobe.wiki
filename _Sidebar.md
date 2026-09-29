@@ -66,4 +66,5 @@
 **Project**
 - [Contributing](contributing)
 - [Security](security)
+- [Input bounds](input-bounds)
 - [Legal](legal)
