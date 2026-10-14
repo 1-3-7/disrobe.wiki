@@ -2,7 +2,7 @@
 
 `disrobe` ships a [Model Context Protocol](https://modelcontextprotocol.io) server so MCP clients can drive deobfuscation and decompilation directly as tools. It speaks MCP over stdio via [rmcp](https://github.com/modelcontextprotocol/rust-sdk).
 
-Analysis tools take **inline base64 bytes** and return **structured JSON**. Workspace and provenance tools also accept metadata such as symbol names or provenance maps. The `annot` workspace tool resolves its target beneath the current workspace before reading it and writing an annotation sidecar; `rename` uses the fixed `.disrobe/notes/renames.json` file. See the [security posture](cli/serve#security-posture) for these path boundaries and the inline-byte analysis contract.
+Analysis tools take a file path inside the server's workspace roots, an opened `target_id`, or **inline base64 bytes**, and return **structured JSON**. Workspace and provenance tools also accept metadata such as symbol names or provenance maps. The `annot` workspace tool resolves its target beneath the current workspace before reading it and writing an annotation sidecar; `rename` uses the fixed `.disrobe/notes/renames.json` file. See the [security posture](cli/serve#security-posture) for these path boundaries and the inline-byte analysis contract.
 
 ## Running it
 
@@ -28,6 +28,29 @@ Most clients accept a JSON server entry. Point `command` at `disrobe` (or `disro
 }
 ```
 
+## Investigating a file on disk
+
+`open_target` reads a file inside a workspace root and returns a `target_id` (its BLAKE3 hash), its size and SHA-256, and for a native PE, ELF or Mach-O image the format, architecture and counts of sections, symbols, imports, exports and discovered functions. The server keeps the analysis of the eight most recently used targets, so follow-up questions do not re-read or re-analyze the file.
+
+| Tool | Input | Output |
+|---|---|---|
+| `open_target` | `path` | Target id, size, hashes, native identity or the reason the file is not a native image. |
+| `identify_target` | `target_id` | Format plus each compiler, linker, packer, protector, installer, library and signature hit with evidence, confidence and the `disrobe` commands that handle it; Authenticode details for PE images. |
+| `target_layout` | `target_id` | Sections with virtual address, size, file offset and file size; imports; exports. |
+| `list_functions` | `target_id`, optional `name_contains`, `offset`, `limit` | Discovered functions with name, address, end, instruction count, export flag and the `function_id` the navigation tools accept. |
+| `disassemble_function` | `target_id`, `function`, optional `max_instructions` | Instructions with branch and call targets resolved to names. |
+| `decompile_function` | `target_id`, `function` | C for one x86-64 function, lifted with its direct callees, or the decompiler's named refusal. |
+| `references_to` | `target_id`, `address` (hex address or function name) | Calls, jumps, switch targets and memory operands that reach the address, pointer-sized slots in data sections that hold it, and the instructions that read those slots, each with the containing function. |
+| `find_strings` | `target_id`, optional `contains`, `min_len`, `referenced_only`, `offset`, `limit` | Strings with file offset, virtual address, section and the instructions that reference any byte of them, directly or through a pointer slot. |
+| `call_path` | `target_id`, `from`, `to`, optional `max_depth` | The shortest chain of direct calls between two functions. |
+| `read_bytes` | `target_id`, `address` or `offset`, optional `length` | Up to 64 KiB as hex and printable ASCII with the containing section. |
+| `search_bytes` | `target_id`, `pattern` such as `48 8B 05 ?? ?? ?? ??`, optional `max_hits` | Matches with file offset, virtual address, section and function. |
+| `locate` | `target_id`, `address` or `offset` | The matching offset or address, section and function. |
+| `add_note` | `target_id`, `kind` (`rename`, `comment`, `bookmark`, `unknown`, `resolution`), `text`, optional `address`, `evidence`, `resolves` | Appends a record to `.disrobe/notes/targets/<target_id>.json` and returns every record with the unknowns still open. A resolution names the unknown it closes and must carry evidence. |
+| `list_notes` | `target_id`, optional `kind` | The recorded notes and the open unknowns. |
+
+`function` accepts a name, a `0x`-prefixed address inside the function, or a `function_id`. Every analysis tool in the catalog below also accepts `path` or `target_id` in place of `bytes_b64`; pass exactly one of the three. The navigation tools accept a native image by path or `target_id` as well as a `.dr` envelope.
+
 ## Tool catalog
 
 | Tool | Input | Output |
@@ -35,7 +58,7 @@ Most clients accept a JSON server entry. Point `command` at `disrobe` (or `disro
 | `auto` | `bytes_b64`, optional `max_depth` | Chain verdict, detected formats, and per-pass recovery summary. Auto-detects and chains `disrobe`'s Python + native-packer passes. |
 | `secret_scan` | `bytes_b64`, optional `redact` | Secret findings with byte offsets. `redact: true` replaces detected values throughout the response. Raw values remain the default. |
 | `decompile` | `bytes_b64`, optional `max_depth` | Every terminal recovered-source artifact (language-keyed text), for example a `.pyc` decompiled to Python. |
-| `native_match` | `a_bytes_b64`, `b_bytes_b64`, optional `stage`, `function`, `limit` | Function matches between two native images. |
+| `native_match` | each side as `a_bytes_b64`/`a_path`/`a_target_id` and `b_bytes_b64`/`b_path`/`b_target_id`, optional `stage`, `function`, `limit` | Function matches between two native images, for example two builds of one program. |
 | `wasm_lift` | `bytes_b64`, `target` | WebAssembly source lift with instruction coverage; available in builds with the `wasm` feature. |
 | `ioc` | `bytes_b64` | Indicators of compromise: URLs, domains, IPs, emails, paths, registry keys, wallet addresses, crypto constants (one decode layer of base64/hex). |
 | `behavior` | `bytes_b64`, optional `imports` | Static capability summary across network, filesystem, process-exec, registry-persistence, crypto, anti-analysis, and dynamic-code categories, with MITRE ATT&CK ids. |
@@ -79,4 +102,4 @@ A client calls `decompile` with the base64 of a `.pyc` and receives the recovere
 
 ## Security posture
 
-The server performs pure static analysis by default and never executes the supplied bytes. It rejects empty or malformed base64 with a typed error, and rejects unknown JSON fields on every tool. Analysis tools do not accept filesystem paths for sample input, so a client cannot redirect analysis to an arbitrary local file by passing a path-like string. See the [forensics and malware-safety posture](forensics-safety) and the [threat model](threat-model).
+The server performs pure static analysis by default and never executes the supplied bytes. It rejects empty or malformed base64 with a typed error, and rejects unknown JSON fields on every tool. Paths are confined to the workspace roots: the directory the server starts in, each `--root` directory (`disrobe serve --mcp --root <dir>`) and each directory in `DISROBE_MCP_ROOTS`. A path is canonicalized before the check, so `..` segments and symbolic links that lead outside every root are refused with `DR-MCP-0703`. Files are read with a 512 MiB ceiling for `open_target` and 64 MiB for the other analysis tools, and are never executed. See the [forensics and malware-safety posture](forensics-safety) and the [threat model](threat-model).
