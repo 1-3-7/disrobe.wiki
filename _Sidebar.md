@@ -40,6 +40,8 @@
 - [Python pickle](languages/pickle)
 - [Shell / PowerShell](languages/shell)
 - [Containers and archives](languages/containers)
+- [SQLite databases](languages/sqlite)
+- [Network captures](languages/captures)
 
 **Reference**
 - [Global flags](cli/global-flags)
