@@ -42,6 +42,7 @@
 - [Containers and archives](languages/containers)
 - [SQLite databases](languages/sqlite)
 - [Network captures](languages/captures)
+- [Crash records](languages/crashes)
 
 **Reference**
 - [Global flags](cli/global-flags)
