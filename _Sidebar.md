@@ -66,6 +66,7 @@
 - [GitHub Action](integrations/github-action)
 - [pre-commit hook](integrations/pre-commit)
 - [MCP server](integrations/mcp)
+- [Agent setup](integrations/agents)
 - [Editor plugins](integrations/editor-plugins)
 
 **Project**
