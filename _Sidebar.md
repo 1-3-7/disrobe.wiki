@@ -22,6 +22,7 @@
 **Language and format guides**
 - [Python](languages/python)
 - [JavaScript / TypeScript](languages/javascript)
+- [Electron apps](languages/electron)
 - [Webview desktop frontends](languages/webview)
 - [WebAssembly](languages/wasm)
 - [JVM and Android](languages/jvm-android)
