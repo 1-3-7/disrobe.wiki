@@ -30,6 +30,7 @@
 - [Native (PE / ELF / Mach-O / NE)](languages/native)
   - [Native decompile](languages/native-decompile)
   - [Native unpacking and devirtualization](languages/native-unpack)
+  - [PE resources](languages/pe-resources)
 - [Go](languages/go)
 - [Lua](languages/lua)
 - [PHP](languages/php)
