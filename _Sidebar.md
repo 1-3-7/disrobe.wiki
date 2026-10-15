@@ -45,6 +45,7 @@
 - [SQLite databases](languages/sqlite)
 - [Network captures](languages/captures)
 - [Crash records](languages/crashes)
+- [EVM bytecode](languages/evm)
 
 **Reference**
 - [Global flags](cli/global-flags)
