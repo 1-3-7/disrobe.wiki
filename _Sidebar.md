@@ -29,6 +29,7 @@
 - [.NET / CIL](languages/dotnet)
 - [Native (PE / ELF / Mach-O / NE)](languages/native)
   - [Native decompile](languages/native-decompile)
+  - [Verify a native reconstruction](languages/native-verify)
   - [Native unpacking and devirtualization](languages/native-unpack)
   - [PE resources](languages/pe-resources)
 - [Go](languages/go)
