@@ -27,6 +27,7 @@
 - [WebAssembly](languages/wasm)
 - [JVM and Android](languages/jvm-android)
 - [.NET / CIL](languages/dotnet)
+  - [.NET build comparison](languages/dotnet-compare)
 - [Native (PE / ELF / Mach-O / NE)](languages/native)
   - [Native decompile](languages/native-decompile)
   - [Verify a native reconstruction](languages/native-verify)
