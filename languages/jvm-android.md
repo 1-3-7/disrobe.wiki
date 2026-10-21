@@ -31,7 +31,7 @@ disrobe jvm jni app.apk                       # link native methods against the 
 disrobe jvm jni App.class --native libnative.so --json
 disrobe jvm jni module.aar                    # nested classes.jar against jni/<abi>/*.so
 disrobe jvm jni base.apk --native split.apk    # cross-split link against an APK Set member
-disrobe apk app.apk                           # also prints the JNI link table for the embedded dex/.so pair
+disrobe apk app.apk                           # resources, certificates, the JNI link table and the code-pattern audit
 disrobe auto app.apk --out recovered/         # recursively process recognized payloads
 disrobe auto classes.dex --format json --out recovered/
 ```
@@ -76,6 +76,16 @@ On the Android side, the BlackObfuscator analyzer recognizes the `String.hashCod
 
 DexGuard hides string constants in an encrypted static `String[]` decrypted at run time through `java.lang.reflect.Method.invoke` rather than a direct call. The key and ciphertext are present in the dex; only the dispatch is reflective. `disrobe` runs a constrained Dalvik register machine over the dex's own routine: it executes the class `<clinit>` to rebuild the encrypted table, then runs the `decrypt(int)` body for each index (read the table element, apply the per-char transform against the embedded key, rebuild the string) and emits the plaintext, with the `Class.getDeclaredMethod` + `Method.invoke` call sites resolved to their concrete target. `disrobe jvm decompile app.dex` surfaces the recovered strings and resolved sites in the manifest.
 
+### Identification
+
+`disrobe identify` recognises APK, DEX, JAR and class inputs before the native identifier runs and reports, with evidence and a confidence, the DEX version and Android range, the DEX writer (`d8/r8` when the data section carries code items, debug info, type lists and string data first and the map list last, the layout those writers produce; any other layout is reported as an unknown writer rather than guessed), ProGuard or R8 renaming (at least half of the top-level classes carry one- or two-letter names), the protector catalog matches on class files (Allatori, DashO, Zelix KlassMaster, Stringer, yGuard, SkidSuite2, JBCO), RASP vendors and the stub-loader packing scheme on APKs, commercial packer anchors from the mobile pass, the APK signature schemes with their verification result, and the anti-analysis checks the code-pattern audit anchors (debugger, emulator and root checks, dynamic code loading). `tests/android_identify.rs` grades the d8-built fixtures, the R8-minified and clean pair, the plant and control APKs and an Allatori class; a zip without a manifest, DEX or class files is not claimed.
+
+### APK resources and manifest
+
+`disrobe apk` decodes the binary `AndroidManifest.xml` and `resources.arsc` in-house: the element tree with typed attribute values (references, strings, integers, booleans, hex, dimensions, fractions and colours), the resource table with ids, names and one value per configuration, and reconstructed `R.txt`, `R.java` and `values.xml`. `tests/formats/aapt2_dump_parity.rs` grades both decoders against committed `aapt2 dump xmltree` and `aapt2 dump resources` output (`corpus/apk/aapt2/`, build-tools 36.1) for the two aapt2-linked fixtures: every element, attribute and typed value of the manifests and every resource id, name and per-configuration value must be equal, and a control that changes one value in a dump turns the comparison red. Dimensions print as aapt2 does (`16dp`, `22sp`), strings and file resources resolve through the global string pool, and an `id` resource is the boolean `false` aapt2 prints as `(id)`.
+
+The same command derives manifest facts from the decoded tree and prints them under `facts`, `permissions` and `components` (JSON key `manifest`): package, version code and name, compile, minimum and target SDK, used and declared permissions, `debuggable`, `allowBackup`, `usesCleartextTraffic` and `networkSecurityConfig`, and every activity, activity alias, service, receiver and provider with its qualified name, the explicit `exported` value, the effective exported state (an unset value is exported when the component declares an intent filter, and a provider without one is exported below SDK 17), its intent-filter count, launcher status, permission and authorities. The badging rows of the same test compare package, versions, SDK levels, permissions, the debuggable flag and the launchable activities with `aapt2 dump badging`.
+
 ### JNI linking
 
 `disrobe jvm jni` and `disrobe apk` link each declared `native` method to its C implementation across the DEX or classfile to native library boundary. Static binding computes the short and the long JNI symbol from the class name, method name, and descriptor, escaping `_`, `;`, `[`, `$`, and non-ASCII characters as the JNI specification requires, and matches both against the library's exported symbols. A `JNINativeMethod` array that the compiler placed in the library's read-only data is recovered from the file: the tool walks candidate name, signature, and `fnPtr` triples, applies the ELF dynamic relocations to their pointer fields, and resolves each function address to its symbol. It reads the table, not the `RegisterNatives` call, so the recovery does not depend on how the call reaches the `JNIEnv` function table, and it finds no table that the program assembles in memory at run time. The output is the typed link table plus a `JNIEXPORT ... JNICALL` C prototype per native method.
@@ -103,6 +113,23 @@ The tests below run in `cargo xtask prepush` when `disrobe-pass-jvm` or `disrobe
 Not graded by any test: AAB input, a Windows `.dll` or macOS `.dylib` passed with `--native`, the JNI table that `disrobe apk` prints, ambiguous symbols, a real `dex2oat` `.oat`, and an NDK-built library or the NDK's `jni.h`.
 
 Only two things are absent from the static artifact and therefore unrecoverable: a `fnPtr` computed at runtime rather than stored as a relocatable pointer, and a `FindClass` target name built dynamically rather than passed as a string literal. The native function body at a recovered address is not this surface's job; it goes to the native pseudo-C decompiler.
+
+### Code-pattern audit
+
+`disrobe apk` audits every DEX in the package for insecure API use and reports each site as a `DR-APK-*` finding anchored to the class, method and instruction offset, with the resolved argument as evidence. The rules are evaluated on the bytecode, not on decompiled text: a `Cipher.getInstance` call is graded by the transformation string that reaches its argument register, a `SecretKeySpec` by whether its key bytes came from a string literal, a storage call by the mode constant it receives, and a `WebSettings` setter by the boolean it is passed. Eight categories are covered.
+
+| Category | Rules |
+|---|---|
+| Weak cryptography | DES, 3DES, RC2, RC4 and Blowfish ciphers; ECB mode and bare `AES`; RSA without OAEP; MD2, MD4, MD5 and SHA-1 digests; `SecureRandom` seeded with a constant; `java.util.Random` feeding key material; keys and IVs built from string literals |
+| Transport security | empty `X509TrustManager` checks and a null `getAcceptedIssuers`; a `HostnameVerifier` that returns `true`; the Apache `ALLOW_ALL_HOSTNAME_VERIFIER`; `SslErrorHandler.proceed`; `SSLContext` on SSL, SSLv3, TLSv1 or TLSv1.1 |
+| Insecure storage | world-readable or world-writable file, preference, database and directory modes; external storage directories and literal `/sdcard` paths; temporary files; `execSQL` and `rawQuery` with a statement that is not a literal |
+| WebView | JavaScript enabled, file and content access from file URLs, mixed content always allowed, saved passwords, `addJavascriptInterface`, remote debugging |
+| Logging | every `android.util.Log` call, raised when a literal in the message mentions a password, token, secret, key or credential |
+| Dangerous APIs | `Runtime.exec` and `ProcessBuilder`; `DexClassLoader`, `PathClassLoader` and in-memory class loaders; `System.load` by path; `Method.invoke` |
+| Privacy | IMEI, MEID, IMSI, SIM serial, line number, `ANDROID_ID` and `Build.SERIAL`; SMS sending; clipboard reads; microphone, camera and location access; installed package enumeration |
+| Anti-analysis | `su` execution and root-indicator paths and packages; emulator fingerprints compared against `Build` properties; `Debug.isDebuggerConnected` |
+
+The grader is the authored `corpus/recon/android-audit` pair: a plant APK with one insecure use per method and a control APK that uses the same API families correctly, both built by `javac`, `d8`, `aapt2` and `apksigner` from committed sources. The test requires every plant to be reported at its own method and nothing else, and no finding on the control. Register values are tracked linearly within a method, so an argument that reaches the call through a branch merge is reported only when the literal is still the last write to that register; a transformation or mode computed at run time is not reported.
 
 ## Limits
 
