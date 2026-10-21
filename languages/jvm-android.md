@@ -122,6 +122,8 @@ The tests below run in `cargo xtask prepush` when `disrobe-pass-jvm` or `disrobe
 | Unresolved natives | `jvm_jni_link.rs`, `jni_native_surface.rs` | Named in the text and JSON output with a count | synthetic DEX |
 | A `d8`-built DEX against a `clang`-built `.so` | `jvm_jni_link.rs` | At least one native resolved | real `javac`, `d8`, and host `clang` output; the test prints `UNGRADED` and passes when `d8` is not on `PATH`, which is the case in CI |
 
+`disrobe native symbols` on the two JNI libraries lists every dynamic symbol `llvm-nm -D -S` reports with the same address, size and kind, lists a symbol present in both `.symtab` and `.dynsym` once, and omits ARM mapping symbols (`$x`, `$d`) and section and file symbols (`crates/disrobe-cli/tests/native_symbols_parity.rs`, references beside the fixtures).
+
 Not graded by any test: AAB input, a Windows `.dll` or macOS `.dylib` passed with `--native`, the JNI table that `disrobe apk` prints, ambiguous symbols, a real `dex2oat` `.oat`, and an NDK-built library or the NDK's `jni.h`.
 
 Only two things are absent from the static artifact and therefore unrecoverable: a `fnPtr` computed at runtime rather than stored as a relocatable pointer, and a `FindClass` target name built dynamically rather than passed as a string literal. The native function body at a recovered address is not this surface's job; it goes to the native pseudo-C decompiler.
@@ -139,7 +141,7 @@ Only two things are absent from the static artifact and therefore unrecoverable:
 | Logging | every `android.util.Log` call, raised when a literal in the message mentions a password, token, secret, key or credential |
 | Dangerous APIs | `Runtime.exec` and `ProcessBuilder`; `DexClassLoader`, `PathClassLoader` and in-memory class loaders; `System.load` by path; `Method.invoke` |
 | Privacy | IMEI, MEID, IMSI, SIM serial, line number, `ANDROID_ID` and `Build.SERIAL`; SMS sending; clipboard reads; microphone, camera and location access; installed package enumeration |
-| Anti-analysis | `su` execution and root-indicator paths and packages; emulator fingerprints compared against `Build` properties; `Debug.isDebuggerConnected` |
+| Anti-analysis | `su` execution and root-indicator paths and packages; emulator fingerprints compared against `Build` properties; `Debug.isDebuggerConnected`; Frida indicator literals; `getPackageInfo` with the signing-certificate flags (a signature self-check); Play Integrity and SafetyNet attestation calls |
 
 The grader is the authored `corpus/recon/android-audit` pair: a plant APK with one insecure use per method and a control APK that uses the same API families correctly, both built by `javac`, `d8`, `aapt2` and `apksigner` from committed sources. The test requires every plant to be reported at its own method and nothing else, and no finding on the control. Register values are tracked linearly within a method, so an argument that reaches the call through a branch merge is reported only when the literal is still the last write to that register; a transformation or mode computed at run time is not reported.
 
