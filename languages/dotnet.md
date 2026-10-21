@@ -109,6 +109,27 @@ An index with refused entries cannot be extracted; inspect its recovery report w
 Extraction is limited to 65,536 resources and 256 MiB total. With `--json`, JSON remains the only
 stdout output while resources are written.
 
+The report's `object_model` carries the metadata type layouts and, for every constructor whose
+body the image's own maps bind to exactly one type, the constant initializers that body stores
+through `this`. Two maps bind a constructor: an invoke-map entry with an entrypoint (a
+reflection-invocable constructor; listed as `owned_entrypoints` in the metadata attribution, with
+the declaring MethodTable the FieldAccessMap ties to each type telling apart types that share one
+metadata Method record) or a stack-trace-map entry naming `.ctor` on a metadata type (a
+constructor never reflected over, whose Method record the compiler trimmed; such an initializer
+carries no `method_record_offset`). A constructor that is only enumerated through reflection has
+an invoke-map entry without an entrypoint and no stack-trace entry, so nothing binds it and
+nothing is reported. The unwind table supplies the body range in both cases; a range claimed by
+two identities is dropped. The initializer forms are: byte, word, dword and sign-extended qword
+immediates, 64-bit constants materialized in `rax` by the preceding instruction, and stores the
+compiler coalesced over adjacent fields, split back per field through the FieldAccessMap offsets.
+Each initializer names its field and type when the FieldAccessMap owns that offset. A pointer
+store fed by a `lea` of a frozen object is reported as a reference store, and when the object lies
+in the image's frozen-object section and points at the String MethodTable (component size two,
+element type class), carries a valid length, UTF-16 code units and the null terminator, its text
+is reported as a frozen string beside it. Stores inside bodies shared by several method records
+are not reported. The x86-64 forms are graded against a committed .NET 10 NativeAOT build
+whose source assigns 51 constants (`corpus/dotnet/aot/BUILD.md`).
+
 ### Obfuscator reversal
 
 `disrobe` registers detection rules for <!-- m:dotnet_protectors -->23<!-- /m --> protector families. Recovery depth varies by protector and by what is statically present in the artifact. The per-family evidence below states what artifact is graded, what data is recovered, and where static recovery stops.
